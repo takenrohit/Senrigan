@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useApp, useAppStore } from '../data/store.ts'
+import { FileDrop } from '../features/import/FileDrop.tsx'
 import { ImportView } from '../features/import/ImportView.tsx'
 import { Page } from '../ui/Page.tsx'
 import { Toaster } from '../ui/Toaster.tsx'
@@ -35,6 +36,7 @@ export function App() {
         )}
         <View />
       </main>
+      <FileDrop />
       <Toaster />
     </div>
   )

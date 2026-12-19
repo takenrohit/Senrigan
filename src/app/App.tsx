@@ -5,6 +5,7 @@ import { FileDrop } from '../features/import/FileDrop.tsx'
 import { ImportView } from '../features/import/ImportView.tsx'
 import { OverviewView } from '../features/overview/OverviewView.tsx'
 import { TasksView } from '../features/tasks/TasksView.tsx'
+import { spotlightClass, useSpotlight } from '../ui/Spotlight.tsx'
 import { Toaster } from '../ui/Toaster.tsx'
 import styles from './App.module.css'
 import { navigate, useLocation, type Route } from './router.ts'
@@ -22,6 +23,8 @@ export function App() {
   const status = useApp((state) => state.status)
   const { route } = useLocation()
   const View = views[route]
+  // The light is kept to the overview, the one page built around looking.
+  const spotlight = useSpotlight<HTMLElement>(route === 'overview')
 
   useEffect(() => {
     void store.getState().hydrate()
@@ -30,7 +33,10 @@ export function App() {
   return (
     <div className={styles.shell}>
       <Sidebar current={route} />
-      <main className={styles.main}>
+      <main
+        ref={spotlight}
+        className={route === 'overview' ? `${styles.main} ${spotlightClass}` : styles.main}
+      >
         {status === 'unavailable' && (
           <p className={styles.notice} role="alert">
             This browser blocked local storage, so changes will be lost when the tab closes.

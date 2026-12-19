@@ -1,0 +1,24 @@
+.spotlight {
+  position: relative;
+  isolation: isolate;
+}
+
+/* Sits behind the content; cards are translucent, so it shows through them. */
+.spotlight::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    560px circle at var(--spot-x, 50%) var(--spot-y, 0px),
+    rgb(255 255 255 / 0.045),
+    transparent 70%
+  );
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 500ms var(--ease-out);
+}
+
+.spotlight[data-lit]::before {
+  opacity: 1;
+}

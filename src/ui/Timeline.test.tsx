@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { formatDay } from '../lib/format.ts'
 import { Timeline } from './Timeline.tsx'
 
 const points = [
@@ -29,7 +30,7 @@ describe('Timeline', () => {
     const scrubber = screen.getByRole('slider', { name: 'Minutes logged per day' })
     expect(scrubber).toHaveAttribute('max', '2')
     expect(scrubber).toHaveValue('2')
-    expect(scrubber).toHaveAttribute('aria-valuetext', '95 min on Sat, 19 Dec')
+    expect(scrubber).toHaveAttribute('aria-valuetext', `95 min on ${formatDay('2026-12-19')}`)
   })
 
   it('reads out each day and shows its details while scrubbing', async () => {
@@ -42,7 +43,7 @@ describe('Timeline', () => {
     // Browsers move a range input with the arrow keys; jsdom doesn't, so set it directly.
     const scrubber = screen.getByRole('slider')
     fireEvent.change(scrubber, { target: { value: '0' } })
-    expect(scrubber).toHaveAttribute('aria-valuetext', '30 min on Thu, 17 Dec')
+    expect(scrubber).toHaveAttribute('aria-valuetext', `30 min on ${formatDay('2026-12-17')}`)
     expect(screen.getByText('Context for 2026-12-17')).toBeInTheDocument()
 
     await user.tab()

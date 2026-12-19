@@ -4,6 +4,7 @@ import { GoalsView } from '../features/goals/GoalsView.tsx'
 import { FileDrop } from '../features/import/FileDrop.tsx'
 import { ImportView } from '../features/import/ImportView.tsx'
 import { OverviewView } from '../features/overview/OverviewView.tsx'
+import { CommandPalette } from '../features/palette/CommandPalette.tsx'
 import { TasksView } from '../features/tasks/TasksView.tsx'
 import { spotlightClass, useSpotlight } from '../ui/Spotlight.tsx'
 import { Toaster } from '../ui/Toaster.tsx'
@@ -45,6 +46,7 @@ export function App() {
         <View />
       </main>
       <FileDrop />
+      <CommandPalette />
       <Toaster />
     </div>
   )

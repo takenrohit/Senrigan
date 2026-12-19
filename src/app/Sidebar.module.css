@@ -55,6 +55,36 @@
   color: var(--text);
 }
 
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  margin-top: auto;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text-muted);
+  text-align: left;
+  transition:
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.search:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.search .label {
+  flex: 1;
+}
+
+.shortcut {
+  height: 20px;
+}
+
 @media (max-width: 760px) {
   .sidebar {
     z-index: 10;
@@ -74,6 +104,16 @@
 
   .nav {
     flex-direction: row;
+  }
+
+  .search {
+    margin: 0 0 0 auto;
+    border-color: transparent;
+    background: none;
+  }
+
+  .shortcut {
+    display: none;
   }
 }
 

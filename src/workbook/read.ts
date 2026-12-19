@@ -66,7 +66,13 @@ function readRows(sheet: WorkSheet | undefined, date1904: boolean): Row[] {
 
 /** Parses an .xlsx, .xlsm, .xls, .ods or .csv file into plain rows of typed cells. */
 export function readWorkbook(data: ArrayBuffer, fileName: string): Workbook {
-  const book = read(data, { type: 'array', dense: true, cellNF: true, cellDates: false })
+  // Wrapping the buffer keeps SheetJS's type checks working for buffers from another realm.
+  const book = read(new Uint8Array(data), {
+    type: 'array',
+    dense: true,
+    cellNF: true,
+    cellDates: false,
+  })
   const date1904 = book.Workbook?.WBProps?.date1904 === true
   const visibility = book.Workbook?.Sheets ?? []
 

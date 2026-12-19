@@ -1,0 +1,51 @@
+:root {
+  color-scheme: dark;
+
+  --font-sans:
+    'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+
+  --bg: #0b0b0d;
+  --surface: rgb(255 255 255 / 0.025);
+  --surface-hover: rgb(255 255 255 / 0.045);
+  --surface-active: rgb(255 255 255 / 0.07);
+  --surface-solid: #141417;
+  --border: rgb(255 255 255 / 0.07);
+  --border-strong: rgb(255 255 255 / 0.12);
+
+  --text: #ececef;
+  --text-muted: #a1a1ab;
+  --text-faint: #6d6d77;
+
+  --accent: oklch(0.79 0.13 163);
+  --accent-strong: oklch(0.86 0.13 163);
+  --accent-soft: oklch(0.79 0.13 163 / 0.14);
+  --accent-contrast: #06130d;
+  --danger: oklch(0.71 0.16 25);
+
+  --heat-0: rgb(255 255 255 / 0.05);
+  --heat-1: oklch(0.4 0.07 163);
+  --heat-2: oklch(0.53 0.09 163);
+  --heat-3: oklch(0.66 0.11 163);
+  --heat-4: oklch(0.8 0.13 163);
+
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --duration-slow: 650ms;
+
+  --shadow-popover: 0 16px 40px -12px rgb(0 0 0 / 0.7), 0 0 0 1px var(--border-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration: 0ms;
+    --duration-slow: 0ms;
+  }
+}

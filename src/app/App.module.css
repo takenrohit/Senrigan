@@ -1,0 +1,22 @@
+.shell {
+  display: grid;
+  grid-template-columns: 216px minmax(0, 1fr);
+  min-height: 100dvh;
+}
+
+.main {
+  view-transition-name: main;
+  min-width: 0;
+  padding: 32px clamp(16px, 4vw, 48px) 80px;
+}
+
+@media (max-width: 760px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .main {
+    padding-top: 24px;
+  }
+}

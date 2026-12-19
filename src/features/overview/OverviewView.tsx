@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { hrefFor } from '../../app/router.ts'
-import { buildActivity } from '../../data/activity.ts'
+import { buildActivity, totalOver } from '../../data/activity.ts'
 import { currentGoal } from '../../data/goals.ts'
 import { groupTasks } from '../../data/selectors.ts'
 import { useApp } from '../../data/store.ts'
@@ -9,11 +9,13 @@ import { useToday } from '../../lib/useToday.ts'
 import { LinkButton } from '../../ui/Button.tsx'
 import { Mark } from '../../ui/Mark.tsx'
 import { Page } from '../../ui/Page.tsx'
-import { ActivityCard } from './ActivityCard.tsx'
+import { ActivityCard, type Metric } from './ActivityCard.tsx'
 import { CurrentGoal } from './CurrentGoal.tsx'
 import { GoalList } from './GoalList.tsx'
 import styles from './OverviewView.module.css'
 import { Stats } from './Stats.tsx'
+import { TimelineCard } from './TimelineCard.tsx'
+import { TimeLog } from './TimeLog.tsx'
 
 export function OverviewView() {
   const status = useApp((state) => state.status)
@@ -22,6 +24,7 @@ export function OverviewView() {
   const sources = useApp((state) => state.sources)
   const tracks = useApp((state) => state.tracks)
   const timeEntries = useApp((state) => state.timeEntries)
+  const dayNotes = useApp((state) => state.dayNotes)
   const today = useToday()
 
   const activity = useMemo(() => buildActivity(tasks, timeEntries), [tasks, timeEntries])
@@ -32,12 +35,24 @@ export function OverviewView() {
       ),
     [goals, tasks, sources],
   )
+  const goalList = useMemo(() => groups.map((group) => group.goal), [groups])
   const taskList = useMemo(() => Object.values(tasks), [tasks])
+  const trackList = useMemo(
+    () => Object.values(tracks).toSorted((a, b) => a.order - b.order),
+    [tracks],
+  )
+  const notes = useMemo(() => Object.values(dayNotes), [dayNotes])
   const dailyTarget = useMemo(() => {
-    const targets = Object.values(tracks).map((track) => track.dailyTarget ?? 0)
-    const total = targets.reduce((sum, target) => sum + target, 0)
-    return targets.length > 0 ? total || null : null
-  }, [tracks])
+    if (trackList.length === 0) return null
+    return trackList.reduce((sum, track) => sum + (track.dailyTarget ?? 0), 0) || null
+  }, [trackList])
+
+  // Time is the default view once any time has been logged.
+  const [chosenMetric, setMetric] = useState<Metric | null>(null)
+  const metric: Metric =
+    dailyTarget === null
+      ? 'tasks'
+      : (chosenMetric ?? (totalOver(activity, today, 365).minutes > 0 ? 'time' : 'tasks'))
 
   // Keep the goal on screen until the page is left, so finishing it shows a full ring
   // instead of the card jumping to the next goal.
@@ -71,9 +86,26 @@ export function OverviewView() {
   return (
     <Page title="Overview" description={formatLongDay(today)}>
       <Stats activity={activity} tasks={taskList} dailyTarget={dailyTarget} today={today} />
-      <ActivityCard activity={activity} today={today} dailyTarget={dailyTarget} />
+      <ActivityCard
+        activity={activity}
+        today={today}
+        dailyTarget={dailyTarget}
+        metric={metric}
+        onMetric={setMetric}
+      />
+      <TimelineCard
+        activity={activity}
+        today={today}
+        metric={metric}
+        dailyTarget={dailyTarget}
+        goals={goalList}
+        dayNotes={notes}
+      />
       <div className={styles.columns}>
         <CurrentGoal group={current} today={today} />
+        {trackList.length > 0 && (
+          <TimeLog tracks={trackList} timeEntries={timeEntries} dayNotes={notes} today={today} />
+        )}
         <GoalList groups={groups} current={current} today={today} />
       </div>
     </Page>

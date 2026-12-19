@@ -51,7 +51,7 @@ describe('TasksView', () => {
   it('lists tasks under their goals', async () => {
     await renderTasks()
 
-    expect(screen.getByText('1 of 3 tasks done')).toBeInTheDocument()
+    expect(screen.getByText(/of 3 tasks done/)).toHaveTextContent('1 of 3 tasks done')
     expect(screen.getByRole('button', { name: /Phase 1\s*Basics/ })).toHaveAttribute(
       'aria-expanded',
       'true',
@@ -70,7 +70,7 @@ describe('TasksView', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Git' }))
 
     expect(screen.getByRole('checkbox', { name: 'Git' })).toBeChecked()
-    expect(screen.getByText('2 of 3 tasks done')).toBeInTheDocument()
+    expect(screen.getByText(/of 3 tasks done/)).toHaveTextContent('2 of 3 tasks done')
     const git = Object.values(store.getState().tasks).find((task) => task.title === 'Git')
     expect(git).toMatchObject({ done: true, completedOn: '2027-01-05' })
   })

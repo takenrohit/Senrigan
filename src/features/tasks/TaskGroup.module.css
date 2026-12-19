@@ -67,12 +67,13 @@
 }
 
 .count {
+  display: inline-flex;
   flex-shrink: 0;
+  justify-content: flex-end;
   min-width: 40px;
   color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  text-align: right;
 }
 
 /* Animates height between 0 and auto by animating the grid row. */

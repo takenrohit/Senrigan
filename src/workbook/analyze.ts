@@ -1,3 +1,4 @@
+import { joinList } from '../lib/format.ts'
 import { assignRoles, profileColumns, type ColumnProfile } from './columns.ts'
 import { findTable, type Table } from './table.ts'
 import { columnLetter, normalize } from './text.ts'
@@ -55,11 +56,6 @@ interface Draft {
 const TIME_HEADER = /\b(mins?|minutes|hours?|hrs?|time|duration|spent)\b/i
 
 const quote = (text: string) => `“${text}”`
-
-function list(items: string[]): string {
-  if (items.length <= 1) return items.join('')
-  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
-}
 
 function toColumns(profiles: ColumnProfile[], roles: Role[]): AnalyzedColumn[] {
   return profiles.map((profile, i) => ({
@@ -212,7 +208,7 @@ function classify(draft: Draft): { kind: SheetKind; reason: string } {
 
   if (draft.kind === 'log') {
     const names = draft.profiles.filter((_, i) => draft.roles[i] === 'metric').map((p) => p.label)
-    return { kind: 'log', reason: `One row per day, logging time for ${list(names)}.` }
+    return { kind: 'log', reason: `One row per day, logging time for ${joinList(names)}.` }
   }
 
   if (draft.kind === 'reference') {

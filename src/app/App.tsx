@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useApp, useAppStore } from '../data/store.ts'
+import { GoalsView } from '../features/goals/GoalsView.tsx'
 import { FileDrop } from '../features/import/FileDrop.tsx'
 import { ImportView } from '../features/import/ImportView.tsx'
 import { TasksView } from '../features/tasks/TasksView.tsx'
@@ -12,7 +13,7 @@ import { Sidebar } from './Sidebar.tsx'
 const views: Record<Route, () => ReactNode> = {
   overview: () => <Page title="Overview" />,
   tasks: () => <TasksView />,
-  goals: () => <Page title="Goals" />,
+  goals: () => <GoalsView />,
   import: () => <ImportView onImported={() => navigate('tasks')} />,
 }
 

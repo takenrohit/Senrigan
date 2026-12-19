@@ -1,3 +1,5 @@
+import { parseISODate, type ISODate } from './dates.ts'
+
 /** "1 task", "125 tasks". */
 export function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
   return `${count.toLocaleString()} ${count === 1 ? singular : pluralForm}`
@@ -14,7 +16,13 @@ export function truncate(text: string, length: number): string {
 }
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
 export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso))
+}
+
+/** Formats a calendar date (`YYYY-MM-DD`) without shifting it through UTC. */
+export function formatDate(iso: ISODate): string {
+  return date.format(parseISODate(iso))
 }

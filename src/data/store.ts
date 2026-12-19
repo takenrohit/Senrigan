@@ -35,6 +35,8 @@ export interface AppActions {
   deleteTask(id: string): void
   /** Gives each listed task its index as its new position. */
   reorderTasks(orderedIds: string[]): void
+  /** Sets the minutes logged on a track for a day; 0 clears the entry. */
+  setMinutes(trackId: string, date: ISODate, minutes: number): void
   notify(toast: Pick<Toast, 'message' | 'action'> & Partial<Pick<Toast, 'tone'>>): void
   dismiss(id: string): void
 }
@@ -159,6 +161,20 @@ export function createAppStore(
           return task && task.order !== order ? [{ ...task, order }] : []
         })
         if (moved.length > 0) optimistic({ put: { tasks: moved } })
+      },
+
+      setMinutes(trackId, date, minutes) {
+        if (!get().tracks[trackId]) return
+        const id = `${trackId}:${date}`
+        const value = Math.max(0, Math.round(minutes))
+        const existing = get().timeEntries[id]
+        if ((existing?.minutes ?? 0) === value) return
+        optimistic(
+          value === 0
+            ? { delete: { timeEntries: [id] } }
+            : // Edited here, so a re-import of the sheet won't overwrite it.
+              { put: { timeEntries: [{ id, trackId, date, minutes: value, sourceId: null }] } },
+        )
       },
 
       notify({ message, action, tone = 'neutral' }) {

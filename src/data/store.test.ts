@@ -148,6 +148,53 @@ describe('app store', () => {
     })
   })
 
+  describe('time logging', () => {
+    const log = analyzeWorkbook(
+      readWorkbook(
+        buildWorkbook([
+          {
+            name: 'Log',
+            rows: [
+              ['Date', 'DSA (60)'],
+              [{ t: 'n', v: 46373, z: 'yyyy-mm-dd' }, 30],
+            ],
+          },
+        ]),
+        'log.xlsx',
+      ),
+    )
+
+    async function setup() {
+      const repository = memoryRepository()
+      const store = createAppStore(repository)
+      await store.getState().importWorkbook(log, defaultKinds(log))
+      const [track] = Object.values(store.getState().tracks)
+      return { repository, store, track: track! }
+    }
+
+    it('sets, replaces and clears minutes for a day', async () => {
+      const { repository, store, track } = await setup()
+      const id = `${track.id}:2026-12-19`
+
+      store.getState().setMinutes(track.id, '2026-12-19', 45)
+      expect(store.getState().timeEntries[id]).toMatchObject({ minutes: 45, sourceId: null })
+
+      store.getState().setMinutes(track.id, '2026-12-19', 0)
+      expect(store.getState().timeEntries[id]).toBeUndefined()
+      await vi.waitFor(() => expect(repository.records.timeEntries[id]).toBeUndefined())
+    })
+
+    it('marks imported minutes as edited once changed here', async () => {
+      const { store, track } = await setup()
+      const id = `${track.id}:2026-12-17`
+      expect(store.getState().timeEntries[id]?.sourceId).not.toBeNull()
+
+      store.getState().setMinutes(track.id, '2026-12-17', 50)
+
+      expect(store.getState().timeEntries[id]).toMatchObject({ minutes: 50, sourceId: null })
+    })
+  })
+
   it('shows toasts and lets them animate out', () => {
     vi.useFakeTimers()
     const store = createAppStore(memoryRepository())

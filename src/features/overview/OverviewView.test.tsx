@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memoryRepository } from '../../data/repository.ts'
 import { createAppStore, StoreContext } from '../../data/store.ts'
+import { formatDay } from '../../lib/format.ts'
 import { buildWorkbook } from '../../test/workbooks.ts'
 import { analyzeWorkbook } from '../../workbook/analyze.ts'
 import { defaultKinds } from '../../workbook/extract.ts'
@@ -90,7 +91,9 @@ describe('OverviewView', () => {
     expect(within(now).getByRole('checkbox', { name: 'Git' })).toBeChecked()
     expect(screen.getByText('Tasks done').nextElementSibling).toHaveTextContent('2/ 3')
     expect(within(now).getByRole('img', { name: '100% done' })).toBeInTheDocument()
-    expect(screen.getByLabelText(/^1 task done, .*19 Dec/)).toHaveAttribute('data-today')
+    expect(screen.getByLabelText(`1 task done, ${formatDay('2026-12-19')}`)).toHaveAttribute(
+      'data-today',
+    )
   })
 
   it('moves on to the next goal when the page is opened again', async () => {

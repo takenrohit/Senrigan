@@ -1,0 +1,186 @@
+.row {
+  position: relative;
+  border-radius: var(--radius-sm);
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 6px 6px 0;
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out),
+    opacity 220ms var(--ease-out);
+}
+
+.line:hover,
+.row:focus-within .line {
+  background: var(--surface-hover);
+}
+
+.handle {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 18px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-faint);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+
+.line:hover .handle,
+.handle:focus-visible,
+.row[data-dragging] .handle {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .handle {
+    opacity: 0.6;
+  }
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  text-decoration: line-through;
+  text-decoration-color: transparent;
+  text-decoration-thickness: 1px;
+  overflow-wrap: anywhere;
+  transition:
+    color var(--duration) var(--ease-out),
+    text-decoration-color var(--duration) var(--ease-out);
+}
+
+button.title {
+  cursor: pointer;
+}
+
+button.title:hover {
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
+
+.row[data-done] .title {
+  color: var(--text-faint);
+  text-decoration-color: currentColor;
+}
+
+.tags {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.tag {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.delete {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-faint);
+  opacity: 0;
+  transition:
+    opacity var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.line:hover .delete,
+.delete:focus-visible {
+  opacity: 1;
+}
+
+.delete:hover {
+  background: color-mix(in oklch, var(--danger) 14%, transparent);
+  color: var(--danger);
+}
+
+@media (hover: none) {
+  .delete {
+    opacity: 0.6;
+  }
+}
+
+.row[data-dragging] {
+  z-index: 2;
+}
+
+.row[data-dragging] .line {
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-popover);
+  cursor: grabbing;
+}
+
+.row[data-highlight] .line {
+  animation: highlight 1.6s var(--ease-out);
+}
+
+.row[data-leaving] .line {
+  opacity: 0;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 2px 0 8px 56px;
+  padding: 10px 12px;
+  border-left: 1px solid var(--border-strong);
+  font-size: 13px;
+  animation: reveal var(--duration) var(--ease-out);
+}
+
+.details dt {
+  color: var(--text-faint);
+}
+
+.details dd {
+  margin: 0;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+.notes {
+  white-space: pre-line;
+}
+
+@keyframes highlight {
+  from {
+    background: oklch(0.79 0.13 163 / 0.18);
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}

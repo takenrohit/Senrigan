@@ -64,6 +64,11 @@
   color: var(--text);
 }
 
+.ghost[aria-pressed='true'] {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
 .danger {
   border-color: color-mix(in oklch, var(--danger) 45%, transparent);
   background: transparent;

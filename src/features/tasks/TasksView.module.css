@@ -1,0 +1,14 @@
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.empty {
+  color: var(--text-muted);
+}
+
+.empty a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}

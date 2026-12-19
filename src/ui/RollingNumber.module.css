@@ -1,0 +1,49 @@
+/*
+ * Digits are exactly one line tall (1lh) and inherit the surrounding line
+ * height, so they sit on the same baseline as the text around them.
+ */
+.number {
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  vertical-align: top;
+}
+
+.chars {
+  display: inline-flex;
+}
+
+.digit {
+  display: inline-block;
+  width: 1ch;
+  height: 1lh;
+  overflow: hidden;
+  transition: width var(--duration-slow) var(--ease-out);
+}
+
+.strip {
+  display: block;
+  text-align: center;
+  transform: translateY(calc(var(--digit) * -1lh));
+  transition: transform var(--duration-slow) var(--ease-out);
+}
+
+.strip::before {
+  content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9';
+  white-space: pre;
+}
+
+.symbol::before {
+  content: attr(data-char);
+  white-space: pre;
+}
+
+/* New digits roll up from zero and widen into place. */
+@starting-style {
+  .digit {
+    width: 0;
+  }
+
+  .strip {
+    transform: translateY(0);
+  }
+}

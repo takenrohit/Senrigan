@@ -1,0 +1,49 @@
+.ring {
+  position: relative;
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+
+.ring svg {
+  transform: rotate(-90deg);
+}
+
+.track {
+  fill: none;
+  stroke: rgb(255 255 255 / 0.08);
+}
+
+.arc {
+  fill: none;
+  stroke: var(--accent);
+  stroke-dashoffset: var(--offset);
+  stroke-linecap: round;
+  transition:
+    stroke-dashoffset var(--duration-slow) var(--ease-out),
+    stroke var(--duration-slow) var(--ease-out),
+    opacity var(--duration) var(--ease-out);
+}
+
+/* A round cap would leave a dot at 0%. */
+.arc[data-empty] {
+  opacity: 0;
+}
+
+.arc[data-full] {
+  stroke: var(--accent-strong);
+}
+
+@starting-style {
+  .arc {
+    stroke-dashoffset: var(--circumference);
+  }
+}
+
+.label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}

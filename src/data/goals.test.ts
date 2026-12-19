@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { describeGoalState, goalState } from './goals.ts'
-import type { Goal } from './types.ts'
+import { currentGoal, describeGoalState, goalState } from './goals.ts'
+import type { Goal, Task } from './types.ts'
 
 const goal = (window: Goal['window']): Goal => ({
   id: 'g',
@@ -34,5 +34,29 @@ describe('goalState', () => {
     const state = goalState(subject, done, today)
     expect(state.kind).toBe(kind)
     expect(describeGoalState(state)).toBe(label)
+  })
+})
+
+describe('currentGoal', () => {
+  const task = (done: boolean) => ({ done }) as Task
+  const january = goal({ start: '2027-01-01', end: '2027-01-31', label: 'Jan 2027' })
+  const reading = goal(null)
+
+  it('prefers the goal whose window includes today', () => {
+    const groups = [
+      { goal: reading, tasks: [task(false)] },
+      { goal: december, tasks: [task(true), task(false)] },
+      { goal: january, tasks: [task(false)] },
+    ]
+    expect(currentGoal(groups, '2026-12-19')?.goal).toBe(december)
+  })
+
+  it('falls back to the first goal with open tasks', () => {
+    const groups = [
+      { goal: december, tasks: [task(true)] },
+      { goal: january, tasks: [task(false)] },
+    ]
+    expect(currentGoal(groups, '2026-12-19')?.goal).toBe(january)
+    expect(currentGoal([{ goal: december, tasks: [task(true)] }], '2026-12-19')).toBeNull()
   })
 })

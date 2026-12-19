@@ -16,6 +16,8 @@ Every sheet goes through the same three steps.
    - **Time log:** one dated row per day with minute columns. A header like `DSA (60)` sets a 60-minute daily target.
    - Weekday rotations, comparison tables, empty templates and hidden option lists are left out, each with a one-line reason.
 
+Nothing is created until you confirm. The review shows each verdict, what every column becomes and a preview of the rows, and you can switch any sheet between tasks, goals and skip. Importing a file with the same name again updates what came from it and keeps your progress: ticked tasks stay ticked and time you logged in Senrigan wins over the sheet.
+
 ## Development
 
 Requires Node 22 or newer.

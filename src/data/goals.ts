@@ -1,7 +1,7 @@
 import { daysBetween, type ISODate } from '../lib/dates.ts'
 import { plural } from '../lib/format.ts'
-import type { Progress } from './selectors.ts'
-import type { Goal } from './types.ts'
+import { progressOf, type Progress } from './selectors.ts'
+import type { Goal, Task } from './types.ts'
 
 export type GoalState =
   | { kind: 'done' }
@@ -25,6 +25,23 @@ export function goalState(goal: Goal, progress: Progress, today: ISODate): GoalS
     return { kind: 'overdue', daysOver: daysBetween(window.end, today) }
   }
   return progress.done > 0 ? { kind: 'started' } : { kind: 'idle' }
+}
+
+export interface GoalWithTasks {
+  goal: Goal
+  tasks: Task[]
+}
+
+/**
+ * The goal to work on now: the first one whose window includes today and that
+ * still has open tasks, or else the first goal with open tasks.
+ */
+export function currentGoal<T extends GoalWithTasks>(groups: T[], today: ISODate): T | null {
+  const open = groups.filter((group) => group.tasks.some((task) => !task.done))
+  const inWindow = open.find(
+    (group) => goalState(group.goal, progressOf(group.tasks), today).kind === 'current',
+  )
+  return inWindow ?? open[0] ?? null
 }
 
 export function describeGoalState(state: GoalState): string {

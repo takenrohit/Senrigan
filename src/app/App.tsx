@@ -3,18 +3,18 @@ import { useApp, useAppStore } from '../data/store.ts'
 import { GoalsView } from '../features/goals/GoalsView.tsx'
 import { FileDrop } from '../features/import/FileDrop.tsx'
 import { ImportView } from '../features/import/ImportView.tsx'
+import { OverviewView } from '../features/overview/OverviewView.tsx'
 import { TasksView } from '../features/tasks/TasksView.tsx'
-import { Page } from '../ui/Page.tsx'
 import { Toaster } from '../ui/Toaster.tsx'
 import styles from './App.module.css'
 import { navigate, useLocation, type Route } from './router.ts'
 import { Sidebar } from './Sidebar.tsx'
 
 const views: Record<Route, () => ReactNode> = {
-  overview: () => <Page title="Overview" />,
+  overview: () => <OverviewView />,
   tasks: () => <TasksView />,
   goals: () => <GoalsView />,
-  import: () => <ImportView onImported={() => navigate('tasks')} />,
+  import: () => <ImportView onImported={() => navigate('overview')} />,
 }
 
 export function App() {

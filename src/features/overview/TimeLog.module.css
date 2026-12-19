@@ -1,0 +1,190 @@
+.day {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.dayButton {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: var(--text-muted);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.dayButton:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.dayButton:disabled {
+  opacity: 0.35;
+}
+
+.dayLabel {
+  min-width: 84px;
+  color: var(--text);
+  font-size: 12px;
+  text-align: center;
+}
+
+.total {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.of {
+  color: var(--text-faint);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.notes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: -6px;
+  font-size: 12px;
+}
+
+.notes span {
+  color: var(--text-faint);
+}
+
+.tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.track {
+  display: grid;
+  grid-template-areas:
+    'head controls'
+    'bar controls';
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 14px;
+}
+
+.trackHead {
+  display: flex;
+  grid-area: head;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.amount {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+.bar {
+  position: relative;
+  grid-area: bar;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.07);
+}
+
+.bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+  transition:
+    transform var(--duration-slow) var(--ease-out),
+    background-color var(--duration-slow) var(--ease-out);
+}
+
+.track[data-met] .bar::after {
+  background: var(--accent-strong);
+}
+
+.controls {
+  display: flex;
+  grid-area: controls;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.step {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-muted);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
+}
+
+.step:hover:not(:disabled) {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+.step:active:not(:disabled) {
+  transform: scale(0.9);
+}
+
+.step:disabled {
+  opacity: 0.35;
+}
+
+.input {
+  width: 42px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+}
+
+.input::-webkit-inner-spin-button,
+.input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.input:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 0;
+}

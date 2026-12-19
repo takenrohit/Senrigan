@@ -1,0 +1,126 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  scroll-margin-top: 24px;
+}
+
+.heading {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 8px 6px 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  text-align: left;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.header:hover {
+  background: var(--surface-hover);
+}
+
+.group[data-highlight] .header {
+  animation: highlight 1.6s var(--ease-out);
+}
+
+.chevron {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  transition: transform var(--duration) var(--ease-out);
+}
+
+.header[aria-expanded='true'] .chevron {
+  transform: rotate(90deg);
+}
+
+.code {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window {
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.count {
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  min-width: 40px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Animates height between 0 and auto by animating the grid row. */
+.collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 280ms var(--ease-out);
+}
+
+.collapse[data-collapsed] {
+  grid-template-rows: 0fr;
+}
+
+/*
+ * Clipped while collapsed or opening; visible once open, so a dragged row can
+ * travel over the header without being cut off.
+ */
+.body {
+  min-height: 0;
+  padding-left: 18px;
+  overflow: visible;
+  transition: overflow 0s linear 280ms;
+  transition-behavior: allow-discrete;
+}
+
+.collapse[data-collapsed] .body {
+  overflow: clip;
+  transition-delay: 0s;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 640px) {
+  .window {
+    display: none;
+  }
+
+  .body {
+    padding-left: 4px;
+  }
+}
+
+@keyframes highlight {
+  from {
+    background: oklch(0.79 0.13 163 / 0.18);
+  }
+}

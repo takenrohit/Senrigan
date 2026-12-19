@@ -1,0 +1,29 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: rgb(11 11 13 / 0.72);
+  backdrop-filter: blur(2px);
+  pointer-events: none;
+  animation: fade-in var(--duration) var(--ease-out);
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--surface-solid);
+  color: var(--accent);
+  font-weight: 500;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}

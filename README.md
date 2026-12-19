@@ -4,6 +4,25 @@ Senrigan (千里眼, "the eye that sees a thousand miles") is a tracker that sta
 
 Everything runs in the browser. Files are parsed locally and your data is stored in IndexedDB on your machine; nothing is uploaded.
 
+## What's in it
+
+- **Overview:** totals that roll to their new values, an activity heatmap, a timeline with each day's details on hover, the current goal with its next tasks, and a time log for each tracked activity.
+- **Tasks:** grouped by goal. Tick a task and the checkbox animates; drag rows to reorder (mouse, touch or keyboard). Changes appear at once and save in the background. If a save fails it's rolled back with a message.
+- **Goals:** a card per goal with a thin progress ring, its time window, how many days are left, its outcome, and the other columns the sheet had for it.
+- **Import:** a review of every sheet before anything is created, with the option to change each verdict.
+- **Command palette:** Ctrl+K (⌘K on a Mac) searches pages, goals and tasks. Enter ticks a task off, opens a goal, or logs 15 minutes on a track.
+
+Animations respect `prefers-reduced-motion`. The light that follows the cursor is on the overview only, and only with a mouse.
+
+### Keyboard
+
+| Keys                         | Where             | Does                                        |
+| ---------------------------- | ----------------- | ------------------------------------------- |
+| Ctrl+K / ⌘K                  | Anywhere          | Open or close the command palette           |
+| ↑ ↓, Enter, Shift+Enter, Esc | Command palette   | Move, run, show the task in its list, close |
+| Space, then ↑ ↓, Space       | Task drag handle  | Pick up a task, move it, drop it            |
+| Arrow keys, Home, End        | Heatmap, timeline | Step through days                           |
+
 ## How a workbook is read
 
 Every sheet goes through the same three steps.
@@ -39,4 +58,11 @@ npm run dev          # http://localhost:5173
 
 ## Stack
 
-React 19, TypeScript, Vite, CSS Modules. Tests use Vitest and Testing Library.
+React 19, TypeScript, Vite and CSS Modules, with Zustand for state, IndexedDB through `idb`, SheetJS for reading spreadsheets, dnd-kit for drag and drop and d3-shape for the timeline curve. Tests use Vitest and Testing Library.
+
+| Folder          | Holds                                                               |
+| --------------- | ------------------------------------------------------------------- |
+| `src/workbook/` | Reading files and working out what each sheet and column means      |
+| `src/data/`     | Records, IndexedDB, the store with optimistic saves, derived data   |
+| `src/features/` | One folder per page, plus the import review and the command palette |
+| `src/ui/`       | Shared pieces: heatmap, timeline, rings, rolling numbers, checkbox  |

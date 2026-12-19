@@ -1,0 +1,207 @@
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.file {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.sheets {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition:
+    opacity var(--duration) var(--ease-out),
+    border-color var(--duration) var(--ease-out);
+}
+
+.sheet[data-skipped] {
+  border-style: dashed;
+}
+
+.sheet[data-skipped] .columns,
+.sheet[data-skipped] .sheetName {
+  opacity: 0.6;
+}
+
+.sheetHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sheetName {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.yield {
+  flex: 1;
+  color: var(--accent);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.reason {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.column {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.columnHeader {
+  max-width: 220px;
+  padding: 0 7px;
+  overflow: hidden;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.columnRole {
+  padding: 0 7px;
+  border-left: 1px solid var(--border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.column[data-muted] .columnRole {
+  background: var(--surface-hover);
+  color: var(--text-faint);
+}
+
+.preview {
+  font-size: 12px;
+}
+
+.previewToggle {
+  width: fit-content;
+  color: var(--text-faint);
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.previewToggle:hover {
+  color: var(--text-muted);
+}
+
+.tableWrap {
+  margin-top: 10px;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  max-width: 260px;
+  padding: 6px 10px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table th {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.table tr:last-child td {
+  border-bottom: 0;
+}
+
+.table td:first-child,
+.table th:first-child {
+  color: var(--text-faint);
+}
+
+.skipped {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.skippedTitle {
+  color: var(--text-faint);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.skippedRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 4px 0;
+}
+
+.skippedName {
+  min-width: 140px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -8px;
+  padding: 14px 8px 20px;
+  background: linear-gradient(to top, var(--bg) 70%, transparent);
+}
+
+.summary {
+  flex: 1;
+  min-width: 200px;
+  color: var(--text-muted);
+  font-size: 13px;
+}

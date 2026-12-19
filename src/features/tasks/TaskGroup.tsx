@@ -21,6 +21,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { GoalGroup } from '../../data/selectors.ts'
 import { useApp } from '../../data/store.ts'
 import type { Task } from '../../data/types.ts'
+import { ProgressRing } from '../../ui/ProgressRing.tsx'
+import { RollingNumber } from '../../ui/RollingNumber.tsx'
 import { QuickAdd } from './QuickAdd.tsx'
 import styles from './TaskGroup.module.css'
 import { TaskRow } from './TaskRow.tsx'
@@ -162,8 +164,14 @@ export const TaskGroup = memo(function TaskGroup({
           {goal?.code && <span className={styles.code}>{goal.code}</span>}
           <span className={styles.title}>{title}</span>
           {goal?.window && <span className={styles.window}>{goal.window.label}</span>}
-          <span className={styles.count}>
-            {group.done}/{tasks.length}
+          <ProgressRing
+            value={tasks.length ? group.done / tasks.length : 0}
+            size={16}
+            stroke={2}
+            label={`${group.done} of ${tasks.length} done`}
+          />
+          <span className={styles.count} aria-hidden="true">
+            <RollingNumber value={group.done} />/{tasks.length}
           </span>
         </button>
       </h2>

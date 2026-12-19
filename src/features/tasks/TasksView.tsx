@@ -6,6 +6,7 @@ import { plural } from '../../lib/format.ts'
 import { prefersReducedMotion } from '../../lib/motion.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { RollingNumber } from '../../ui/RollingNumber.tsx'
 import { TaskGroup } from './TaskGroup.tsx'
 import styles from './TasksView.module.css'
 
@@ -49,10 +50,11 @@ export function TasksView() {
   useEffect(() => {
     if (!target) return
     const frame = requestAnimationFrame(() => {
-      const element =
-        document.getElementById(`task-${target}`) ?? document.getElementById(`goal-${target}`)
+      const task = document.getElementById(`task-${target}`)
+      const element = task ?? document.getElementById(`goal-${target}`)
       element?.scrollIntoView({
-        block: 'center',
+        // A goal opens at the top so its tasks are in view below it.
+        block: task ? 'center' : 'start',
         behavior: prefersReducedMotion() ? 'auto' : 'smooth',
       })
     })
@@ -64,7 +66,13 @@ export function TasksView() {
   return (
     <Page
       title="Tasks"
-      description={total > 0 ? `${done} of ${plural(total, 'task')} done` : undefined}
+      description={
+        total > 0 && (
+          <>
+            <RollingNumber value={done} /> of {plural(total, 'task')} done
+          </>
+        )
+      }
       actions={
         total > 0 && (
           <Button

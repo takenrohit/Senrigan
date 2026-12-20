@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from '../lib/motion.ts'
 
-export const routes = ['overview', 'tasks', 'goals', 'import'] as const
+export const routes = ['overview', 'tasks', 'goals', 'import', 'account'] as const
 
 export type Route = (typeof routes)[number]
 
@@ -38,7 +38,9 @@ function onHashChange() {
     notify()
     return
   }
-  document.startViewTransition(() => flushSync(notify))
+  const transition = document.startViewTransition(() => flushSync(notify))
+  // A quick second navigation skips the first transition, which rejects `ready`; that's expected.
+  transition.ready.catch(() => {})
 }
 
 function subscribe(listener: () => void) {

@@ -5,6 +5,8 @@ import { defineConfig } from 'vite'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // Amplify sets these two while it builds; they're public by design. Other AMPLIFY_* values stay out.
+  envPrefix: ['VITE_', 'AMPLIFY_BACKEND_URL', 'AMPLIFY_BACKEND_PUBLISHABLE_KEY'],
   test: {
     projects: [
       {

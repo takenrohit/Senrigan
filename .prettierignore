@@ -1,3 +1,5 @@
 dist
 coverage
 package-lock.json
+# Prettier adds trailing commas here, which `aws amplifygen3 local run` rejects.
+amplify.jsonc

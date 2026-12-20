@@ -2,7 +2,7 @@
 
 Senrigan (千里眼, "the eye that sees a thousand miles") is a tracker that starts from the spreadsheet you already keep. Drop in an Excel workbook and Senrigan reads every sheet, works out which rows are tasks, which are goals and which are time logs, and turns them into a dashboard you can check off.
 
-Everything runs in the browser. Files are parsed locally and your data is stored in IndexedDB on your machine; nothing is uploaded.
+Files are parsed in the browser and never uploaded. Without an account, your data is stored in IndexedDB on your machine. With an account, it's saved to the site's database and syncs across devices; see [docs/cloud.md](docs/cloud.md).
 
 ## What's in it
 

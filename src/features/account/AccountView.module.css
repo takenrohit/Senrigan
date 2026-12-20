@@ -66,6 +66,58 @@
   gap: 8px;
 }
 
+.providers {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* "or with email", with a rule on either side. */
+.or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.or::before,
+.or::after {
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+  content: '';
+}
+
+.methods {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.methods li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 40px;
+  font-size: 14px;
+}
+
+.methods li + li {
+  border-top: 1px solid var(--border);
+}
+
+.linked {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+}
+
 .switch {
   color: var(--text-muted);
   font-size: 13px;

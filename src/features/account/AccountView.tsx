@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { MIN_PASSWORD_LENGTH, useAccount } from '../../data/cloud/account.ts'
+import { MIN_PASSWORD_LENGTH, useAccount, type Provider } from '../../data/cloud/account.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Page } from '../../ui/Page.tsx'
 import styles from './AccountView.module.css'
@@ -77,7 +77,58 @@ function SignedIn({ email }: { email: string }) {
           Signed out, Senrigan goes back to the copy saved in this browser.
         </p>
       </section>
+      <SignInMethods />
     </Page>
+  )
+}
+
+/** Lets someone who signed in one way add the other providers, so any of them opens the same account. */
+function SignInMethods() {
+  const providers = useAccount((store) => store.providers)
+  const linked = useAccount((store) => store.linked)
+  const link = useAccount((store) => store.link)
+  const [leavingFor, setLeavingFor] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  if (providers.length === 0) return null
+
+  async function start(provider: Provider) {
+    setError(null)
+    setLeavingFor(provider.id)
+    // On success the browser is already on its way to the provider.
+    const failure = await link(provider.id)
+    if (failure) {
+      setError(failure)
+      setLeavingFor(null)
+    }
+  }
+
+  return (
+    <section className={styles.card} aria-labelledby="sign-in-methods">
+      <h2 className={styles.title} id="sign-in-methods">
+        Sign-in methods
+      </h2>
+      <ul className={styles.methods}>
+        {providers.map((provider) => (
+          <li key={provider.id}>
+            <span>{provider.name}</span>
+            {linked.includes(provider.id) ? (
+              <span className={styles.linked}>Linked</span>
+            ) : (
+              <Button size="sm" disabled={leavingFor !== null} onClick={() => void start(provider)}>
+                {leavingFor === provider.id ? `Opening ${provider.name}…` : `Link ${provider.name}`}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p className={styles.error} role="alert">
+          {error}
+        </p>
+      )}
+      <p className={styles.hint}>A linked account must use the same email address as this one.</p>
+    </section>
   )
 }
 
@@ -91,12 +142,26 @@ function SignInForm() {
   const signIn = useAccount((store) => store.signIn)
   const signUp = useAccount((store) => store.signUp)
   const requestReset = useAccount((store) => store.requestPasswordReset)
+  const providers = useAccount((store) => store.providers)
+  const continueWith = useAccount((store) => store.continueWith)
   const [mode, setMode] = useState<Mode>('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [leavingFor, setLeavingFor] = useState<string | null>(null)
+
+  async function continueAt(provider: Provider) {
+    setError(null)
+    setLeavingFor(provider.id)
+    // On success the browser is already on its way to the provider.
+    const failure = await continueWith(provider.id)
+    if (failure) {
+      setError(failure)
+      setLeavingFor(null)
+    }
+  }
 
   function switchTo(next: Mode) {
     setMode(next)
@@ -127,6 +192,25 @@ function SignInForm() {
       aria-label={titles[mode]}
     >
       <h2 className={styles.title}>{titles[mode]}</h2>
+
+      {mode !== 'forgot' && providers.length > 0 && (
+        <>
+          <div className={styles.providers}>
+            {providers.map((provider) => (
+              <Button
+                key={provider.id}
+                disabled={busy || leavingFor !== null}
+                onClick={() => void continueAt(provider)}
+              >
+                {leavingFor === provider.id
+                  ? `Opening ${provider.name}…`
+                  : `Continue with ${provider.name}`}
+              </Button>
+            ))}
+          </div>
+          <p className={styles.or}>or with email</p>
+        </>
+      )}
 
       <Field
         label="Email"
@@ -162,7 +246,7 @@ function SignInForm() {
       )}
 
       <div className={styles.actions}>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy || leavingFor !== null}>
           {busy
             ? 'One moment…'
             : mode === 'signIn'

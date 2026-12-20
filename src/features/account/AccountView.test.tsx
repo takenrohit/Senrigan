@@ -1,30 +1,29 @@
 import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { accountStore, type Backend, type User } from '../../data/cloud/account.ts'
+import {
+  accountStore,
+  type AccountStore,
+  type Backend,
+  type Provider,
+} from '../../data/cloud/account.ts'
+import { fakeBackend, rohit } from '../../test/fakeBackend.ts'
 import { AccountView } from './AccountView.tsx'
 
-const rohit: User = { id: 'u1', email: 'rohit@example.com' }
+const initial = accountStore.getState()
+const google: Provider = { id: 'google', name: 'Google' }
+const github: Provider = { id: 'github', name: 'GitHub' }
 
-function signedOutWith(overrides: Partial<Backend> = {}) {
-  const backend: Backend = {
-    getUser: async () => null,
-    signIn: async () => rohit,
-    signUp: async () => rohit,
-    signOut: async () => {},
-    requestPasswordReset: async () => null,
-    resetPassword: async () => null,
-    records: { page: async () => [], applyChange: async () => {} },
-    ...overrides,
-  }
-  act(() => accountStore.setState({ state: { status: 'signedOut' }, backend }))
+function signedOutWith(overrides: Partial<Backend> = {}, store: Partial<AccountStore> = {}) {
+  const backend = fakeBackend(overrides)
+  act(() => accountStore.setState({ state: { status: 'signedOut' }, backend, ...store }))
   render(<AccountView />)
   return { backend, user: userEvent.setup() }
 }
 
 describe('AccountView', () => {
   afterEach(() => {
-    act(() => accountStore.setState({ state: { status: 'off' }, backend: null }))
+    act(() => accountStore.setState(initial, true))
     window.history.replaceState(null, '', '/')
   })
 
@@ -100,5 +99,68 @@ describe('AccountView', () => {
     await user.click(await screen.findByRole('button', { name: 'Sign in' }))
     expect(window.location.search).toBe('')
     expect(screen.getByLabelText('Email')).toBeInTheDocument()
+  })
+
+  it('offers no provider buttons when the backend has none', () => {
+    signedOutWith()
+    expect(screen.queryByRole('button', { name: /Continue with/ })).not.toBeInTheDocument()
+  })
+
+  it('continues with a provider', async () => {
+    const continueWith = vi.fn<AccountStore['continueWith']>(async () => null)
+    const { user } = signedOutWith({}, { providers: [google, github], continueWith })
+
+    await user.click(screen.getByRole('button', { name: 'Continue with GitHub' }))
+
+    expect(continueWith).toHaveBeenCalledWith('github')
+    expect(screen.getByRole('button', { name: 'Opening GitHub…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeDisabled()
+  })
+
+  it('explains when a provider can’t be opened', async () => {
+    const { user } = signedOutWith(
+      {},
+      {
+        providers: [google],
+        continueWith: async () => 'That sign-in option isn’t set up on this site.',
+      },
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Continue with Google' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'That sign-in option isn’t set up on this site.',
+    )
+    expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled()
+  })
+
+  it('hides the providers while resetting a password', async () => {
+    const { user } = signedOutWith({}, { providers: [google] })
+    await user.click(screen.getByRole('button', { name: 'Forgot password?' }))
+    expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument()
+  })
+
+  it('shows linked providers and links another', async () => {
+    const link = vi.fn<AccountStore['link']>(async () => null)
+    act(() =>
+      accountStore.setState({
+        state: { status: 'signedIn', user: rohit },
+        backend: fakeBackend(),
+        providers: [google, github],
+        linked: ['google'],
+        link,
+      }),
+    )
+    render(<AccountView />)
+    const user = userEvent.setup()
+
+    const methods = screen.getByRole('region', { name: 'Sign-in methods' })
+    expect(methods).toHaveTextContent('GoogleLinked')
+    expect(screen.queryByRole('button', { name: 'Link Google' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Link GitHub' }))
+
+    expect(link).toHaveBeenCalledWith('github')
+    expect(screen.getByRole('button', { name: 'Opening GitHub…' })).toBeDisabled()
   })
 })

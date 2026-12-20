@@ -2,6 +2,7 @@ import {
   CircleCheck,
   Circle,
   Clock,
+  CodeXml,
   FileSpreadsheet,
   LayoutGrid,
   ListChecks,
@@ -42,6 +43,7 @@ const PAGES: { route: Route; title: string; icon: LucideIcon }[] = [
   { route: 'overview', title: 'Go to Overview', icon: LayoutGrid },
   { route: 'tasks', title: 'Go to Tasks', icon: ListChecks },
   { route: 'goals', title: 'Go to Goals', icon: Target },
+  { route: 'cp', title: 'Go to CP', icon: CodeXml },
   { route: 'import', title: 'Go to Import', icon: FileSpreadsheet },
 ]
 

@@ -1,5 +1,6 @@
 import {
   CircleUser,
+  CodeXml,
   FileSpreadsheet,
   LayoutGrid,
   ListChecks,
@@ -13,10 +14,12 @@ import { Mark } from '../ui/Mark.tsx'
 import { hrefFor, type Route } from './router.ts'
 import styles from './Sidebar.module.css'
 
-const items: { route: Route; label: string; icon: LucideIcon }[] = [
+const items: { route: Route; label: string; icon: LucideIcon; needsAccounts?: boolean }[] = [
   { route: 'overview', label: 'Overview', icon: LayoutGrid },
   { route: 'tasks', label: 'Tasks', icon: ListChecks },
   { route: 'goals', label: 'Goals', icon: Target },
+  // The CP tracker keeps everything in the account, so builds without a backend leave it out.
+  { route: 'cp', label: 'CP', icon: CodeXml, needsAccounts: true },
   { route: 'import', label: 'Import', icon: FileSpreadsheet },
 ]
 
@@ -38,17 +41,19 @@ export function Sidebar({ current }: SidebarProps) {
         <span className={styles.wordmark}>senrigan</span>
       </a>
       <nav aria-label="Primary" className={styles.nav}>
-        {items.map(({ route, label, icon: Icon }) => (
-          <a
-            key={route}
-            href={hrefFor(route)}
-            className={styles.link}
-            aria-current={route === current ? 'page' : undefined}
-          >
-            <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
-            <span className={styles.label}>{label}</span>
-          </a>
-        ))}
+        {items
+          .filter((item) => !item.needsAccounts || account.status !== 'off')
+          .map(({ route, label, icon: Icon }) => (
+            <a
+              key={route}
+              href={hrefFor(route)}
+              className={styles.link}
+              aria-current={route === current ? 'page' : undefined}
+            >
+              <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
+              <span className={styles.label}>{label}</span>
+            </a>
+          ))}
       </nav>
       <button
         type="button"

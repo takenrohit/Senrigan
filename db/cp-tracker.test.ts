@@ -1,9 +1,11 @@
 /**
- * Row-level security tests for the CP tracker tables, against the local
- * backend. Start it with `aws amplifygen3 local run`, then `npm run test:db`.
+ * Row-level security tests for the CP tracker tables, and the app's calls to
+ * them, against the local backend. Start it with `aws amplifygen3 local run`,
+ * then `npm run test:db`.
  */
 import { createClient, type BackendClient } from '@aws-amplifygen3/backend-client-js'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { amplifyCpApi } from '../src/data/cp/cpApi.ts'
 
 const URL = process.env.AMPLIFY_BACKEND_URL ?? 'http://localhost:3001'
 const KEY = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? 'hpk_v1.local'
@@ -149,6 +151,48 @@ describe('lists and list_items', () => {
     expect(duplicate.error?.code).toBe('WRITE_CONFLICT')
   })
 
+  it('reorders a list’s items in one call, for the owner only', async () => {
+    const added = await alice.client
+      .from('list_items')
+      .insert([
+        { list_id: listId, platform: 'leetcode', slug: 'number-of-islands', position: 1 },
+        { list_id: listId, platform: 'codeforces', slug: '1950-A', position: 2 },
+      ])
+      .select('id')
+      .throwOnError()
+    const course = await alice.client
+      .from('list_items')
+      .select('id')
+      .eq('slug', 'course-schedule')
+      .single()
+      .throwOnError()
+    const [islands, cf] = added.data!.map((row) => row.id as string)
+    const reversed = [cf, islands, course.data!.id as string]
+
+    const order = async (client: BackendClient) =>
+      (
+        await client
+          .from('list_items')
+          .select('slug')
+          .eq('list_id', listId)
+          .order('position')
+          .throwOnError()
+      ).data!.map((row) => row.slug)
+
+    // Bob's call runs under his own row-level security, so it finds nothing to change.
+    const bobs = await bob.client.rpc('reorder_list_items', { list: listId, item_ids: reversed })
+    expect(bobs.error).toBeNull()
+    expect(await order(alice.client)).toEqual(['course-schedule', 'number-of-islands', '1950-A'])
+
+    await alice.client
+      .rpc('reorder_list_items', { list: listId, item_ids: reversed })
+      .throwOnError()
+    expect(await order(alice.client)).toEqual(['1950-A', 'number-of-islands', 'course-schedule'])
+
+    const signedOut = await anon.rpc('reorder_list_items', { list: listId, item_ids: reversed })
+    expect(signedOut.error).not.toBeNull()
+  })
+
   it('removes a list’s items with it', async () => {
     await alice.client.from('lists').delete().eq('id', listId).throwOnError()
     const items = await service.from('list_items').select('id').eq('list_id', listId)
@@ -213,6 +257,91 @@ describe('problem_cache', () => {
       .update({ title: 'Changed' })
       .eq('slug', 'two-sum')
     expect(write.error?.code).toBe('42501')
+  })
+})
+
+describe('the app’s CP calls', () => {
+  it('save and load everything the CP page shows', async () => {
+    const carol = await signUp('carol')
+    const api = amplifyCpApi(carol.client)
+    await service
+      .from('problem_cache')
+      .upsert({
+        platform: 'leetcode',
+        slug: 'two-sum',
+        title: 'Two Sum',
+        difficulty: 'Easy',
+        tags: ['Array'],
+        url: 'https://leetcode.com/problems/two-sum/',
+      })
+      .throwOnError()
+
+    expect(await api.addHandle('leetcode', 'carol_lc')).toEqual({
+      platform: 'leetcode',
+      handle: 'carol_lc',
+      verified: false,
+    })
+    await api.changeHandle('leetcode', 'carol_new')
+    const list = await api.createList('Graphs', 0)
+    await api.renameList(list.id, 'Graph theory')
+    const twoSum = await api.addItem({
+      listId: list.id,
+      platform: 'leetcode',
+      slug: 'two-sum',
+      topic: null,
+      position: 0,
+    })
+    const cf = await api.addItem({
+      listId: list.id,
+      platform: 'codeforces',
+      slug: '1950-A',
+      topic: null,
+      position: 1,
+    })
+    await api.setTopic(twoSum.id, 'Hashing')
+    await api.reorderItems(list.id, [cf.id, twoSum.id])
+    await api.addSolve({ platform: 'leetcode', slug: 'two-sum' }, '2026-12-20T09:00:00.000Z')
+
+    const data = await api.load()
+    expect(data.handles).toEqual([{ platform: 'leetcode', handle: 'carol_new', verified: false }])
+    expect(data.lists).toEqual([{ id: list.id, title: 'Graph theory', position: 0 }])
+    expect(
+      data.items
+        .sort((a, b) => a.position - b.position)
+        .map(({ slug, topic, position }) => ({ slug, topic, position })),
+    ).toEqual([
+      { slug: '1950-A', topic: null, position: 0 },
+      { slug: 'two-sum', topic: 'Hashing', position: 1 },
+    ])
+    expect(data.solves).toEqual([
+      {
+        platform: 'leetcode',
+        slug: 'two-sum',
+        solvedAt: expect.stringMatching(/^2026-12-20T09:00:00/),
+        source: 'manual',
+      },
+    ])
+    expect(await api.problems([twoSum, cf])).toEqual([
+      {
+        platform: 'leetcode',
+        slug: 'two-sum',
+        title: 'Two Sum',
+        difficulty: 'Easy',
+        rating: null,
+        tags: ['Array'],
+      },
+    ])
+
+    await api.removeSolve(twoSum)
+    await api.deleteItem(cf.id)
+    await api.removeHandle('leetcode')
+    const trimmed = await api.load()
+    expect(trimmed.solves).toEqual([])
+    expect(trimmed.items.map((item) => item.slug)).toEqual(['two-sum'])
+    expect(trimmed.handles).toEqual([])
+
+    await api.deleteList(list.id)
+    expect((await api.load()).items).toEqual([])
   })
 })
 

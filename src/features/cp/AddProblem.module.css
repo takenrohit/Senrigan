@@ -1,0 +1,61 @@
+.trigger,
+.form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 6px 4px 18px;
+  border-radius: var(--radius-sm);
+}
+
+.trigger {
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font-size: 13px;
+  text-align: left;
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.trigger:hover {
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}
+
+.form {
+  background: var(--surface-hover);
+  animation: open var(--duration) var(--ease-out);
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  outline: none;
+  background: none;
+}
+
+.input::placeholder {
+  color: var(--text-faint);
+}
+
+.error {
+  padding: 4px 6px 2px 42px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+@keyframes open {
+  from {
+    opacity: 0.4;
+  }
+}

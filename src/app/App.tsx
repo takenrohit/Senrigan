@@ -3,6 +3,7 @@ import { useAccount } from '../data/cloud/account.ts'
 import { useApp, useAppStore } from '../data/store.ts'
 import { AccountView } from '../features/account/AccountView.tsx'
 import { resetToken } from '../features/account/resetToken.ts'
+import { CpView } from '../features/cp/CpView.tsx'
 import { GoalsView } from '../features/goals/GoalsView.tsx'
 import { FileDrop } from '../features/import/FileDrop.tsx'
 import { ImportView } from '../features/import/ImportView.tsx'
@@ -19,6 +20,7 @@ const views: Record<Route, () => ReactNode> = {
   overview: () => <OverviewView />,
   tasks: () => <TasksView />,
   goals: () => <GoalsView />,
+  cp: () => <CpView />,
   import: () => <ImportView onImported={() => navigate('overview')} />,
   account: () => <AccountView />,
 }

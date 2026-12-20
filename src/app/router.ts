@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from '../lib/motion.ts'
 
-export const routes = ['overview', 'tasks', 'goals', 'import', 'account'] as const
+export const routes = ['overview', 'tasks', 'goals', 'cp', 'import', 'account'] as const
 
 export type Route = (typeof routes)[number]
 

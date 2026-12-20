@@ -1,6 +1,7 @@
 import type { BackendClient } from '@aws-amplifygen3/backend-client-js'
 import { useStore } from 'zustand'
 import { createStore } from 'zustand/vanilla'
+import { amplifyCpApi, type CpApi } from '../cp/cpApi.ts'
 import type { RecordsApi } from './cloudRepository.ts'
 
 export interface User {
@@ -41,6 +42,7 @@ export interface Backend {
   socialSignIn(provider: string, callbackURL: string): Promise<Failure | Redirect>
   linkProvider(provider: string, callbackURL: string): Promise<Failure | Redirect>
   records: RecordsApi
+  cp: CpApi
 }
 
 export interface Failure {
@@ -200,6 +202,8 @@ export function amplifyBackend(client: BackendClient): Backend {
         if (error) throw new Error(error.message)
       },
     },
+
+    cp: amplifyCpApi(client),
   }
 }
 

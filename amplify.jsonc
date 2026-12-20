@@ -1,0 +1,19 @@
+// AWS Amplify settings. See docs/cloud.md for how the backend is set up.
+{
+  "name": "senrigan",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  "backend": {
+    "auth": {
+      "appName": "Senrigan",
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 10 }
+    }
+  },
+  "env": {
+    "production": {},
+    "preview": {}
+  }
+}

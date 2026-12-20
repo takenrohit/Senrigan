@@ -12,6 +12,11 @@ dist-ssr
 coverage
 *.local
 
+# Amplify local backend: database password and this computer's local state
+.secrets/
+amplify.local.json
+.amplify/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -9,6 +9,7 @@ Files are parsed in the browser and never uploaded. Without an account, your dat
 - **Overview:** totals that roll to their new values, an activity heatmap, a timeline with each day's details on hover, the current goal with its next tasks, and a time log for each tracked activity.
 - **Tasks:** grouped by goal. Tick a task and the checkbox animates; drag rows to reorder (mouse, touch or keyboard). Changes appear at once and save in the background. If a save fails it's rolled back with a message.
 - **Goals:** a card per goal with a thin progress ring, its time window, how many days are left, its outcome, and the other columns the sheet had for it.
+- **CP:** competitive-programming problem lists, for signed-in users. Save your LeetCode, Codeforces and CodeChef usernames, make lists, and paste a problem link to add it. Each problem shows its difficulty and topic when they're known; tick it off when solved, drag to reorder, or change its topic.
 - **Import:** a review of every sheet before anything is created, with the option to change each verdict.
 - **Command palette:** Ctrl+K (⌘K on a Mac) searches pages, goals and tasks. Enter ticks a task off, opens a goal, or logs 15 minutes on a track.
 
@@ -20,7 +21,7 @@ Animations respect `prefers-reduced-motion`. The light that follows the cursor i
 | ---------------------------- | ----------------- | ------------------------------------------- |
 | Ctrl+K / ⌘K                  | Anywhere          | Open or close the command palette           |
 | ↑ ↓, Enter, Shift+Enter, Esc | Command palette   | Move, run, show the task in its list, close |
-| Space, then ↑ ↓, Space       | Task drag handle  | Pick up a task, move it, drop it            |
+| Space, then ↑ ↓, Space       | Drag handle       | Pick up a task or problem, move it, drop it |
 | Arrow keys, Home, End        | Heatmap, timeline | Step through days                           |
 
 ## How a workbook is read

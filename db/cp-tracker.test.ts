@@ -220,7 +220,7 @@ describe('signed out', () => {
   it('can’t read anyone’s handles or lists', async () => {
     for (const table of ['platform_handles', 'lists', 'list_items']) {
       const { error } = await anon.from(table).select('*').limit(1)
-      expect(error?.code, table).toBe('42501')
+      expect({ table, code: error?.code }).toEqual({ table, code: '42501' })
     }
   })
 })

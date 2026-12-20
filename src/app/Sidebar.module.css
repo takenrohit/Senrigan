@@ -85,6 +85,28 @@
   height: 20px;
 }
 
+.account {
+  margin-top: -20px;
+  min-width: 0;
+}
+
+.account .label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A small dot: this device is syncing with an account. */
+.synced {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 @media (max-width: 760px) {
   .sidebar {
     z-index: 10;
@@ -110,6 +132,17 @@
     margin: 0 0 0 auto;
     border-color: transparent;
     background: none;
+  }
+
+  .account {
+    margin-top: 0;
+  }
+
+  .account .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 
   .shortcut {

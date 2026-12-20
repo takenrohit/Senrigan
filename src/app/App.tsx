@@ -1,5 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
+import { useAccount } from '../data/cloud/account.ts'
 import { useApp, useAppStore } from '../data/store.ts'
+import { AccountView } from '../features/account/AccountView.tsx'
+import { resetToken } from '../features/account/resetToken.ts'
 import { GoalsView } from '../features/goals/GoalsView.tsx'
 import { FileDrop } from '../features/import/FileDrop.tsx'
 import { ImportView } from '../features/import/ImportView.tsx'
@@ -17,11 +20,13 @@ const views: Record<Route, () => ReactNode> = {
   tasks: () => <TasksView />,
   goals: () => <GoalsView />,
   import: () => <ImportView onImported={() => navigate('overview')} />,
+  account: () => <AccountView />,
 }
 
 export function App() {
   const store = useAppStore()
   const status = useApp((state) => state.status)
+  const signedIn = useAccount(({ state }) => state.status === 'signedIn')
   const { route } = useLocation()
   const View = views[route]
   // The light is kept to the overview, the one page built around looking.
@@ -30,6 +35,10 @@ export function App() {
   useEffect(() => {
     void store.getState().hydrate()
   }, [store])
+
+  useEffect(() => {
+    if (resetToken()) navigate('account')
+  }, [])
 
   return (
     <div className={styles.shell}>
@@ -40,7 +49,9 @@ export function App() {
       >
         {status === 'unavailable' && (
           <p className={styles.notice} role="alert">
-            This browser blocked local storage, so changes will be lost when the tab closes.
+            {signedIn
+              ? 'Couldn’t reach your Senrigan account. Reload to try again; nothing you change now will be saved.'
+              : 'This browser blocked local storage, so changes will be lost when the tab closes.'}
           </p>
         )}
         <View />

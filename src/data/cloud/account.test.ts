@@ -1,25 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
+import { fakeBackend, rohit } from '../../test/fakeBackend.ts'
 import {
   createAccountStore,
   describeError,
   readBackendConfig,
   type Backend,
-  type User,
+  type Browser,
 } from './account.ts'
 
-const rohit: User = { id: 'u1', email: 'rohit@example.com' }
-
-function fakeBackend(overrides: Partial<Backend> = {}): Backend {
+function fakeBrowser() {
   return {
-    getUser: async () => null,
-    signIn: async () => rohit,
-    signUp: async () => rohit,
-    signOut: async () => {},
-    requestPasswordReset: async () => null,
-    resetPassword: async () => null,
-    records: { page: async () => [], applyChange: async () => {} },
-    ...overrides,
-  }
+    here: () => 'https://senrigan.in/#/cp',
+    leave: vi.fn<Browser['leave']>(),
+  } satisfies Browser
 }
 
 describe('account store', () => {
@@ -30,7 +23,10 @@ describe('account store', () => {
   })
 
   it('restores a session on start', async () => {
-    const store = createAccountStore(async () => fakeBackend({ getUser: async () => rohit }))
+    const store = createAccountStore(
+      async () => fakeBackend({ getUser: async () => rohit }),
+      fakeBrowser(),
+    )
     expect(store.getState().state.status).toBe('checking')
 
     await store.getState().start()
@@ -41,14 +37,14 @@ describe('account store', () => {
   it('falls back to this browser when the backend can’t be reached', async () => {
     const store = createAccountStore(async () => {
       throw new Error('offline')
-    })
+    }, fakeBrowser())
     await store.getState().start()
     expect(store.getState().state).toEqual({ status: 'signedOut' })
   })
 
   it('signs in, trimming the email', async () => {
     const signIn = vi.fn<Backend['signIn']>(async () => rohit)
-    const store = createAccountStore(async () => fakeBackend({ signIn }))
+    const store = createAccountStore(async () => fakeBackend({ signIn }), fakeBrowser())
     await store.getState().start()
 
     const error = await store.getState().signIn('  rohit@example.com ', 'correct horse')
@@ -59,10 +55,12 @@ describe('account store', () => {
   })
 
   it('returns a message and stays signed out when sign-in fails', async () => {
-    const store = createAccountStore(async () =>
-      fakeBackend({
-        signIn: async () => ({ message: 'That email and password don’t match an account.' }),
-      }),
+    const store = createAccountStore(
+      async () =>
+        fakeBackend({
+          signIn: async () => ({ message: 'That email and password don’t match an account.' }),
+        }),
+      fakeBrowser(),
     )
     await store.getState().start()
 
@@ -73,10 +71,102 @@ describe('account store', () => {
   })
 
   it('signs out', async () => {
-    const store = createAccountStore(async () => fakeBackend({ getUser: async () => rohit }))
+    const store = createAccountStore(
+      async () => fakeBackend({ getUser: async () => rohit }),
+      fakeBrowser(),
+    )
     await store.getState().start()
     await store.getState().signOut()
     expect(store.getState().state).toEqual({ status: 'signedOut' })
+  })
+})
+
+describe('sign-in providers', () => {
+  const google = { id: 'google', name: 'Google' }
+  const github = { id: 'github', name: 'GitHub' }
+
+  it('lists the providers the backend has turned on', async () => {
+    const store = createAccountStore(
+      async () => fakeBackend({ providers: async () => [google, github] }),
+      fakeBrowser(),
+    )
+    await store.getState().start()
+    expect(store.getState().providers).toEqual([google, github])
+  })
+
+  it('still starts when the provider list can’t be read', async () => {
+    const store = createAccountStore(
+      async () =>
+        fakeBackend({
+          getUser: async () => rohit,
+          providers: () => Promise.reject(new Error('offline')),
+        }),
+      fakeBrowser(),
+    )
+    await store.getState().start()
+    expect(store.getState().state.status).toBe('signedIn')
+    expect(store.getState().providers).toEqual([])
+  })
+
+  it('sends the browser to the provider, to come back to this page', async () => {
+    const socialSignIn = vi.fn<Backend['socialSignIn']>(async () => ({
+      url: 'https://accounts.google.com/o/oauth2/auth?x=1',
+    }))
+    const nav = fakeBrowser()
+    const store = createAccountStore(async () => fakeBackend({ socialSignIn }), nav)
+    await store.getState().start()
+
+    expect(await store.getState().continueWith('google')).toBeNull()
+
+    expect(socialSignIn).toHaveBeenCalledWith('google', 'https://senrigan.in/#/cp')
+    expect(nav.leave).toHaveBeenCalledWith('https://accounts.google.com/o/oauth2/auth?x=1')
+  })
+
+  it('stays put and explains when the provider can’t be reached', async () => {
+    const nav = fakeBrowser()
+    const store = createAccountStore(
+      async () =>
+        fakeBackend({
+          socialSignIn: async () => ({ message: 'That sign-in option isn’t set up on this site.' }),
+        }),
+      nav,
+    )
+    await store.getState().start()
+
+    expect(await store.getState().continueWith('github')).toBe(
+      'That sign-in option isn’t set up on this site.',
+    )
+    expect(nav.leave).not.toHaveBeenCalled()
+  })
+
+  it('links a provider to the signed-in account', async () => {
+    const linkProvider = vi.fn<Backend['linkProvider']>(async () => ({
+      url: 'https://github.com/login/oauth/authorize?x=1',
+    }))
+    const nav = fakeBrowser()
+    const store = createAccountStore(
+      async () => fakeBackend({ getUser: async () => rohit, linkProvider }),
+      nav,
+    )
+    await store.getState().start()
+
+    expect(await store.getState().link('github')).toBeNull()
+
+    expect(linkProvider).toHaveBeenCalledWith('github', 'https://senrigan.in/#/cp')
+    expect(nav.leave).toHaveBeenCalledWith('https://github.com/login/oauth/authorize?x=1')
+  })
+
+  it('loads the linked providers once signed in, and clears them on sign-out', async () => {
+    const store = createAccountStore(
+      async () =>
+        fakeBackend({ getUser: async () => rohit, linkedProviders: async () => ['github'] }),
+      fakeBrowser(),
+    )
+    await store.getState().start()
+    await vi.waitFor(() => expect(store.getState().linked).toEqual(['github']))
+
+    await store.getState().signOut()
+    expect(store.getState().linked).toEqual([])
   })
 })
 

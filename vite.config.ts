@@ -14,6 +14,16 @@ export default defineConfig({
         test: { name: 'logic', include: ['src/**/*.test.ts'], environment: 'node' },
       },
       {
+        // Needs a running backend: `aws amplifygen3 local run`, then `npm run test:db`.
+        extends: true,
+        test: {
+          name: 'db',
+          include: ['db/**/*.test.ts'],
+          environment: 'node',
+          testTimeout: 20_000,
+        },
+      },
+      {
         extends: true,
         test: {
           name: 'components',

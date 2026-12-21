@@ -7,7 +7,7 @@ import { CSS } from '@dnd-kit/utilities'
 import { GripVertical, Trash2 } from 'lucide-react'
 import { memo, useRef, useState } from 'react'
 import type { ListItem } from '../../data/cp/cpApi.ts'
-import { MAX_TOPIC, titleOf, topicOf, useCp } from '../../data/cp/cpStore.ts'
+import { difficultyOf, MAX_TOPIC, titleOf, topicOf, useCp } from '../../data/cp/cpStore.ts'
 import { platformNames, problemKey, problemUrl, type Platform } from '../../data/cp/problems.ts'
 import { Checkbox } from '../../ui/Checkbox.tsx'
 import styles from './ProblemRow.module.css'
@@ -27,6 +27,7 @@ export const ProblemRow = memo(function ProblemRow({ item }: { item: ListItem })
   const solved = useCp((state) => key in state.solves)
   const problem = useCp((state) => state.problems[key])
   const title = useCp((state) => titleOf(state, item))
+  const difficulty = useCp((state) => difficultyOf(state, item))
   const toggleSolved = useCp((state) => state.toggleSolved)
   const deleteItem = useCp((state) => state.deleteItem)
   const sortable = useSortable({ id: item.id, animateLayoutChanges })
@@ -57,9 +58,9 @@ export const ProblemRow = memo(function ProblemRow({ item }: { item: ListItem })
         {title}
       </a>
       <span className={styles.meta}>
-        {problem?.difficulty && (
-          <span className={styles.difficulty} data-level={problem.difficulty}>
-            {problem.difficulty}
+        {difficulty && (
+          <span className={styles.difficulty} data-level={difficulty}>
+            {difficulty}
           </span>
         )}
         {problem?.rating != null && <span className={styles.rating}>{problem.rating}</span>}

@@ -3,7 +3,7 @@ import { findTable, type DataRow, type Table } from '../../workbook/table.ts'
 import { cellText, normalize } from '../../workbook/text.ts'
 import type { Cell, Workbook } from '../../workbook/types.ts'
 import { isDone, readHeader, type Role } from '../../workbook/vocabulary.ts'
-import type { CpList, ListItem, Solve } from './cpApi.ts'
+import type { CpList, Difficulty, ListItem, Solve } from './cpApi.ts'
 import { parseProblemLink, problemKey, type ProblemRef } from './problems.ts'
 
 /** A problem found on one row of a sheet. */
@@ -16,6 +16,8 @@ export interface FoundProblem extends ProblemRef {
   values: Record<string, string>
   /** Set when the row marks the problem solved: with the date it gives, if any. */
   solved: { on: ISODate | null } | null
+  /** From the sheet's difficulty column, if it has one. */
+  difficulty: Difficulty | null
 }
 
 export interface ProblemSheet {
@@ -23,6 +25,8 @@ export interface ProblemSheet {
   problems: FoundProblem[]
   /** Rows with a name but no problem link. They can't be added to a list. */
   unlinked: { row: number; title: string }[]
+  /** Header of the column that gives each problem's difficulty, if any. */
+  difficultyColumn: string | null
 }
 
 export interface ProblemWorkbook {
@@ -34,6 +38,8 @@ export interface ProblemWorkbook {
   columns: string[]
   /** What the import suggests, from the headers. Null means one list, or the platform's tags. */
   suggested: ImportChoices
+  /** Headers of the sheets' difficulty columns. */
+  difficultyColumns: string[]
 }
 
 export interface ImportChoices {
@@ -48,7 +54,7 @@ export interface PlannedList {
   /** Set when the account already has a list with this name; new problems go at its end. */
   existingId: string | null
   /** Problems this import adds, in sheet order. */
-  items: (ProblemRef & { topic: string | null })[]
+  items: (ProblemRef & { topic: string | null; difficulty: Difficulty | null })[]
   /** Problems from the sheet that are already in the existing list. */
   alreadyListed: number
 }
@@ -76,6 +82,13 @@ const TOPIC_HEADERS = [
 const NAME_HEADER = /\b(questions?|problems?|titles?|names?|concepts?|tasks?|items?)\b/
 const LINK_HEADER = /\b(links?|urls?|hrefs?)\b/
 const PLATFORM_HEADER = /\b(platforms?|sites?|judges?|sources?|websites?)\b/
+const DIFFICULTY_HEADER = /\b(difficult(y|ies)|levels?|hardness)\b/
+const DIFFICULTIES: Record<string, Difficulty> = {
+  easy: 'Easy',
+  medium: 'Medium',
+  med: 'Medium',
+  hard: 'Hard',
+}
 /** Average length above which a column reads as descriptions rather than labels. */
 const MAX_LABEL_LENGTH = 40
 /** Columns that describe a row's progress or itself, rather than what it's about. */
@@ -192,6 +205,25 @@ function findChoiceColumns(
   })
 }
 
+function difficultyIn(cell: Cell | null | undefined): Difficulty | null {
+  return cell?.kind === 'text' ? (DIFFICULTIES[normalize(cell.value)] ?? null) : null
+}
+
+/**
+ * A column where every value is Easy, Medium or Hard, filled on at least half
+ * the rows with links. A header like "Difficulty" wins if several qualify.
+ */
+function findDifficultyColumn(table: Table, rows: DataRow[], taken: Set<number>): number | null {
+  if (rows.length === 0) return null
+  const candidates = table.columns.flatMap((column, i) => {
+    if (taken.has(i)) return []
+    const values = rows.map((row) => row.cells[i] ?? null).filter((cell) => cell !== null)
+    if (values.length < rows.length / 2 || !values.every((cell) => difficultyIn(cell))) return []
+    return [{ index: i, named: DIFFICULTY_HEADER.test(normalize(column.header)) }]
+  })
+  return (candidates.find((candidate) => candidate.named) ?? candidates[0])?.index ?? null
+}
+
 function readSheet(name: string, table: Table): ProblemSheet & { choices: string[] } {
   const link = findLinkColumn(table)
   const nameColumn = findNameColumn(table, link)
@@ -213,16 +245,16 @@ function readSheet(name: string, table: Table): ProblemSheet & { choices: string
   const taken = new Set(
     [link, nameColumn, ...statuses.status, ...statuses.completed].filter((i) => i !== null),
   )
-  const choices = findChoiceColumns(
-    table,
-    linked.map(({ row }) => row),
-    taken,
-  )
+  const linkedRows = linked.map(({ row }) => row)
+  const choices = findChoiceColumns(table, linkedRows, taken)
+  // Still offered as a choice too: someone may want a list per difficulty.
+  const difficulty = findDifficultyColumn(table, linkedRows, taken)
 
   return {
     name,
     choices: choices.map((choice) => choice.header),
     unlinked,
+    difficultyColumn: difficulty === null ? null : (table.columns[difficulty]?.header ?? null),
     problems: linked.map(({ row, ref }) => ({
       ...ref,
       row: row.number,
@@ -236,6 +268,7 @@ function readSheet(name: string, table: Table): ProblemSheet & { choices: string
         }),
       ),
       solved: solvedOn(row, statuses),
+      difficulty: difficulty === null ? null : difficultyIn(row.cells[difficulty]),
     })),
   }
 }
@@ -271,7 +304,17 @@ export function findProblems(workbook: Workbook): ProblemWorkbook {
     }
   }
 
-  return { fileName: workbook.fileName, sheets, ignored, columns, suggested: suggest(columns) }
+  const difficultyColumns = [
+    ...new Set(sheets.flatMap((sheet) => (sheet.difficultyColumn ? [sheet.difficultyColumn] : []))),
+  ]
+  return {
+    fileName: workbook.fileName,
+    sheets,
+    ignored,
+    columns,
+    suggested: suggest(columns),
+    difficultyColumns,
+  }
 }
 
 /** "DSA_Master_Tracker (1).xlsx" becomes "DSA Master Tracker". */
@@ -358,7 +401,12 @@ export function planImport(
         continue
       }
       const topic = valueOf(problem, choices.topicFrom)?.slice(0, MAX_TOPIC).trim() || null
-      building.list.items.push({ platform: problem.platform, slug: problem.slug, topic })
+      building.list.items.push({
+        platform: problem.platform,
+        slug: problem.slug,
+        topic,
+        difficulty: problem.difficulty,
+      })
     }
   }
 

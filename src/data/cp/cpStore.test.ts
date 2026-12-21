@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { memoryCpApi } from '../../test/memoryCpApi.ts'
 import type { App } from '../store.ts'
 import type { CpData, Problem } from './cpApi.ts'
-import { createCpStore, describeImport, itemsOf, titleOf, topicOf } from './cpStore.ts'
+import {
+  createCpStore,
+  describeImport,
+  difficultyOf,
+  itemsOf,
+  titleOf,
+  topicOf,
+} from './cpStore.ts'
 
 const twoSum: Problem = {
   platform: 'leetcode',
@@ -17,8 +24,24 @@ const seed: Partial<CpData> = {
   handles: [{ platform: 'codeforces', handle: 'rohit_cf', verified: false }],
   lists: [{ id: 'graphs', title: 'Graphs', position: 0 }],
   items: [
-    { id: 'b', listId: 'graphs', platform: 'codeforces', slug: '1950-A', topic: null, position: 1 },
-    { id: 'a', listId: 'graphs', platform: 'leetcode', slug: 'two-sum', topic: null, position: 0 },
+    {
+      id: 'b',
+      listId: 'graphs',
+      platform: 'codeforces',
+      slug: '1950-A',
+      topic: null,
+      difficulty: null,
+      position: 1,
+    },
+    {
+      id: 'a',
+      listId: 'graphs',
+      platform: 'leetcode',
+      slug: 'two-sum',
+      topic: null,
+      difficulty: null,
+      position: 0,
+    },
   ],
   solves: [
     { platform: 'codeforces', slug: '1950-A', solvedAt: '2026-12-01T10:00:00Z', source: 'manual' },
@@ -172,13 +195,15 @@ describe('cp store', () => {
           title: 'graphs',
           existingId: 'graphs',
           alreadyListed: 1,
-          items: [{ platform: 'leetcode', slug: 'course-schedule', topic: 'BFS' }],
+          items: [
+            { platform: 'leetcode', slug: 'course-schedule', topic: 'BFS', difficulty: null },
+          ],
         },
         {
           title: 'Dynamic programming',
           existingId: null,
           alreadyListed: 0,
-          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null }],
+          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null, difficulty: null }],
         },
       ],
       solves: [{ platform: 'leetcode', slug: 'climbing-stairs', solvedAt: '2026-12-01T12:00:00Z' }],
@@ -208,7 +233,7 @@ describe('cp store', () => {
           title: 'New',
           existingId: null,
           alreadyListed: 0,
-          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null }],
+          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null, difficulty: null }],
         },
       ],
       solves: [],
@@ -216,6 +241,16 @@ describe('cp store', () => {
 
     expect(error).toMatch(/nothing was changed/)
     expect(state().lists.map((list) => list.title)).toEqual(['Graphs'])
+  })
+
+  it('shows the platform’s difficulty over a sheet’s, and the sheet’s when the platform has none', async () => {
+    const { state } = await setUp()
+    const item = (id: string) => state().items.find((candidate) => candidate.id === id)!
+
+    // Two Sum is Easy in the problem cache; 1950-A isn't in it.
+    expect(difficultyOf(state(), { ...item('a'), difficulty: 'Hard' })).toBe('Easy')
+    expect(difficultyOf(state(), { ...item('b'), difficulty: 'Medium' })).toBe('Medium')
+    expect(difficultyOf(state(), item('b'))).toBeNull()
   })
 
   it('uses the problem’s first tag as its topic until the user sets one', async () => {

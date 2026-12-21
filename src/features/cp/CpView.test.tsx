@@ -25,13 +25,22 @@ const twoSum: Problem = {
 const graphs: Partial<CpData> = {
   lists: [{ id: 'graphs', title: 'Graphs', position: 0 }],
   items: [
-    { id: 'a', listId: 'graphs', platform: 'leetcode', slug: 'two-sum', topic: null, position: 0 },
+    {
+      id: 'a',
+      listId: 'graphs',
+      platform: 'leetcode',
+      slug: 'two-sum',
+      topic: null,
+      difficulty: null,
+      position: 0,
+    },
     {
       id: 'b',
       listId: 'graphs',
       platform: 'leetcode',
       slug: 'course-schedule',
       topic: null,
+      difficulty: null,
       position: 1,
     },
   ],
@@ -205,18 +214,20 @@ describe('CpView', () => {
       {
         name: 'Question Bank',
         rows: [
-          ['Topic', 'Subtopic', 'Question', 'Status', 'Problem Link'],
-          ['01. Basics', 'Complexity', 'Big-O notes', 'Not Started', null],
-          ['02. Arrays', 'Arrays', 'Two Sum', 'Solved', lc('two-sum')],
+          ['Topic', 'Subtopic', 'Question', 'Difficulty', 'Status', 'Problem Link'],
+          ['01. Basics', 'Complexity', 'Big-O notes', 'Easy', 'Not Started', null],
+          // LeetCode says Easy; LeetCode's wins once it's known.
+          ['02. Arrays', 'Arrays', 'Two Sum', 'Hard', 'Solved', lc('two-sum')],
           [
             '02. Arrays',
             'Prefix sums',
             'Subarray Sum Equals K',
+            'Medium',
             'Not Started',
             lc('subarray-sum-equals-k'),
           ],
-          ['Graphs', 'BFS', 'Course Schedule', 'Not Started', lc('course-schedule')],
-          ['Graphs', 'BFS', 'Rotting Oranges', 'Revise', lc('rotting-oranges')],
+          ['Graphs', 'BFS', 'Course Schedule', 'Medium', 'Not Started', lc('course-schedule')],
+          ['Graphs', 'BFS', 'Rotting Oranges', 'Medium', 'Revise', lc('rotting-oranges')],
         ],
       },
     ])
@@ -241,6 +252,9 @@ describe('CpView', () => {
           .getAllByRole('listitem')
           .map((item) => item.textContent),
       ).toEqual(['02. Arrays2', 'Graphs+1'])
+      expect(review()).toHaveTextContent(
+        'Difficulty comes from the “Difficulty” column until the platform’s is known.',
+      )
       expect(review()).toHaveTextContent('Ticks off 1 problem the file marks solved.')
       expect(review()).toHaveTextContent('1 problem is already in your lists')
       expect(review()).toHaveTextContent(
@@ -260,9 +274,16 @@ describe('CpView', () => {
       expect(within(list('Graphs')).getAllByRole('listitem')).toHaveLength(3)
       // Two Sum is in both lists now, and solved in both.
       expect(within(list('02. Arrays')).getByRole('checkbox', { name: 'Two Sum' })).toBeChecked()
-      expect(api.data.items.find((item) => item.slug === 'subarray-sum-equals-k')?.topic).toBe(
-        'Prefix sums',
-      )
+      expect(api.data.items.find((item) => item.slug === 'subarray-sum-equals-k')).toMatchObject({
+        topic: 'Prefix sums',
+        difficulty: 'Medium',
+      })
+      // The sheet's difficulty shows where the platform's isn't known, and LeetCode's wins for Two Sum.
+      const row = (name: string) =>
+        within(list('02. Arrays')).getByRole('link', { name }).closest('li')!
+      expect(row('Subarray Sum Equals K')).toHaveTextContent('Medium')
+      expect(row('Two Sum')).toHaveTextContent('Easy')
+      expect(row('Two Sum')).not.toHaveTextContent('Hard')
       expect(app.getState().toasts.at(-1)?.message).toBe(
         'Added 3 problems in 1 new list, and ticked off 1 problem.',
       )

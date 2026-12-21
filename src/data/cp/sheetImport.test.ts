@@ -160,6 +160,35 @@ describe('findProblems', () => {
     expect(found.suggested).toEqual({ groupBy: 'Topic', topicFrom: 'Subtopic' })
   })
 
+  it('reads each problem’s difficulty from the difficulty column', () => {
+    const found = read(tracker)
+    expect(found.difficultyColumns).toEqual(['Difficulty'])
+    expect(found.sheets[0]?.problems.map((problem) => problem.difficulty)).toEqual([
+      'Easy',
+      'Easy',
+      'Medium',
+      'Easy',
+      'Medium',
+      'Medium',
+    ])
+  })
+
+  it('ignores a level column that isn’t only Easy, Medium and Hard', () => {
+    const file = buildWorkbook([
+      {
+        name: 'Sheet1',
+        rows: [
+          ['Problem', 'Level', 'Link'],
+          ['Two Sum', 'easy', lc('two-sum')],
+          ['LRU Cache', 'Tricky', lc('lru-cache')],
+        ],
+      },
+    ])
+    const found = read(file)
+    expect(found.difficultyColumns).toEqual([])
+    expect(found.sheets[0]?.problems.map((problem) => problem.difficulty)).toEqual([null, null])
+  })
+
   it('reads solved rows from the status and the date solved', () => {
     const [bank] = read(tracker).sheets
     expect(bank?.problems.map((problem) => problem.solved)).toEqual([
@@ -186,6 +215,7 @@ describe('findProblems', () => {
     ])
     const found = read(file, 'graphs.xlsx')
 
+    expect(found.difficultyColumns).toEqual([])
     expect(found.sheets[0]?.problems).toEqual([
       expect.objectContaining({ slug: 'two-sum', title: 'Two Sum', solved: { on: null } }),
       expect.objectContaining({ slug: 'course-schedule', solved: null }),
@@ -212,7 +242,7 @@ describe('findProblems', () => {
 describe('planImport', () => {
   const now = new Date('2026-12-20T09:00:00Z')
 
-  it('makes a list for each topic, in sheet order, with each problem’s subtopic', () => {
+  it('makes a list for each topic, in sheet order, with each problem’s subtopic and difficulty', () => {
     const plan = planImport(read(tracker), { groupBy: 'Topic', topicFrom: 'Subtopic' }, empty, now)
 
     expect(plan.lists.map((list) => [list.title, list.items.map((item) => item.slug)])).toEqual([
@@ -225,6 +255,7 @@ describe('planImport', () => {
       platform: 'codeforces',
       slug: '4-A',
       topic: 'Prefix sums',
+      difficulty: 'Easy',
     })
   })
 
@@ -264,6 +295,7 @@ describe('planImport', () => {
       platform: 'leetcode',
       slug: 'two-sum',
       topic: null,
+      difficulty: null,
       position: 0,
     }
     const solved: Solve = {

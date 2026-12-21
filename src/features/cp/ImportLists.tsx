@@ -197,6 +197,14 @@ function Review({ found, choices }: { found: ProblemWorkbook; choices: ImportCho
       )}
 
       <ul className={styles.notes}>
+        {found.difficultyColumns.length > 0 && (
+          <li>
+            Difficulty comes from the{' '}
+            {joinList(found.difficultyColumns.map((header) => `“${header}”`))}{' '}
+            {found.difficultyColumns.length === 1 ? 'column' : 'columns'} until the platform’s is
+            known.
+          </li>
+        )}
         {plan.solves.length > 0 && (
           <li>Ticks off {plural(plan.solves.length, 'problem')} the file marks solved.</li>
         )}

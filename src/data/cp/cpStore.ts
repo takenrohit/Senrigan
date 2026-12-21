@@ -7,6 +7,7 @@ import type { App } from '../store.ts'
 import type {
   CpApi,
   CpList,
+  Difficulty,
   Handle,
   ImportResult,
   ListItem,
@@ -93,6 +94,11 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 export function titleOf(state: Pick<CpState, 'problems'>, ref: ProblemRef): string {
   return state.problems[problemKey(ref)]?.title ?? fallbackTitle(ref)
+}
+
+/** The platform's difficulty when it gives one, otherwise the one an imported sheet gave. */
+export function difficultyOf(state: Pick<CpState, 'problems'>, item: ListItem): Difficulty | null {
+  return state.problems[problemKey(item)]?.difficulty ?? item.difficulty
 }
 
 /** The user's topic for an item, or the problem's first tag, or null. */
@@ -202,7 +208,13 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
         }
         const position = siblings.reduce((max, item) => Math.max(max, item.position + 1), 0)
         try {
-          const item = await api.addItem({ ...ref, listId, topic: null, position })
+          const item = await api.addItem({
+            ...ref,
+            listId,
+            topic: null,
+            difficulty: null,
+            position,
+          })
           set({ items: [...get().items, item] })
           fetchProblems([ref])
           return null
@@ -289,6 +301,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
                   platform: item.platform,
                   slug: item.slug,
                   topic: item.topic,
+                  difficulty: item.difficulty,
                   position: item.position,
                 })
                 .then((restored) => set({ items: [...get().items, restored] }))

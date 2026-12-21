@@ -7,6 +7,8 @@ import { memoryRepository } from '../../data/repository.ts'
 import { createAppStore, StoreContext } from '../../data/store.ts'
 import { fakeBackend, rohit } from '../../test/fakeBackend.ts'
 import { memoryCpApi } from '../../test/memoryCpApi.ts'
+import { buildWorkbook } from '../../test/workbooks.ts'
+import { cpImport } from './cpImport.ts'
 import { CpView } from './CpView.tsx'
 
 const initial = accountStore.getState()
@@ -23,13 +25,22 @@ const twoSum: Problem = {
 const graphs: Partial<CpData> = {
   lists: [{ id: 'graphs', title: 'Graphs', position: 0 }],
   items: [
-    { id: 'a', listId: 'graphs', platform: 'leetcode', slug: 'two-sum', topic: null, position: 0 },
+    {
+      id: 'a',
+      listId: 'graphs',
+      platform: 'leetcode',
+      slug: 'two-sum',
+      topic: null,
+      difficulty: null,
+      position: 0,
+    },
     {
       id: 'b',
       listId: 'graphs',
       platform: 'leetcode',
       slug: 'course-schedule',
       topic: null,
+      difficulty: null,
       position: 1,
     },
   ],
@@ -153,6 +164,162 @@ describe('CpView', () => {
     expect(api.data.handles).toEqual([
       { platform: 'codeforces', handle: 'rohit_cf', verified: false },
     ])
+  })
+
+  it('shows when each handle was last synced, or why it couldn’t be', async () => {
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+    await renderCp({
+      handles: [
+        { platform: 'leetcode', handle: 'rohit_k', verified: false },
+        { platform: 'codeforces', handle: 'nobody', verified: false },
+        { platform: 'codechef', handle: 'rohit_cc', verified: false },
+      ],
+      syncs: [
+        { platform: 'leetcode', handle: 'rohit_k', syncedAt: minutesAgo(12), error: null },
+        {
+          platform: 'codeforces',
+          handle: 'nobody',
+          syncedAt: null,
+          error: 'No Codeforces user has the handle nobody.',
+        },
+      ],
+    })
+
+    const field = (name: string) => screen.getByLabelText(name).closest('form')!
+    expect(field('LeetCode')).toHaveTextContent('Synced 12 minutes ago')
+    expect(field('Codeforces')).toHaveTextContent('No Codeforces user has the handle nobody.')
+    expect(field('CodeChef')).toHaveTextContent('Tick CodeChef problems off by hand.')
+  })
+
+  it('waits for the first sync of a new handle', async () => {
+    const { user } = await renderCp({
+      syncs: [
+        { platform: 'leetcode', handle: 'old_name', syncedAt: '2026-12-01T00:00:00Z', error: null },
+      ],
+    })
+
+    await user.type(screen.getByLabelText('LeetCode'), 'new_name')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await within(screen.getByLabelText('LeetCode').closest('form')!).findByText(
+        'Waiting for the first sync.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  describe('importing a spreadsheet', () => {
+    const lc = (slug: string) => `https://leetcode.com/problems/${slug}/`
+    const sheet = buildWorkbook([
+      {
+        name: 'Question Bank',
+        rows: [
+          ['Topic', 'Subtopic', 'Question', 'Difficulty', 'Status', 'Problem Link'],
+          ['01. Basics', 'Complexity', 'Big-O notes', 'Easy', 'Not Started', null],
+          // LeetCode says Easy; LeetCode's wins once it's known.
+          ['02. Arrays', 'Arrays', 'Two Sum', 'Hard', 'Solved', lc('two-sum')],
+          [
+            '02. Arrays',
+            'Prefix sums',
+            'Subarray Sum Equals K',
+            'Medium',
+            'Not Started',
+            lc('subarray-sum-equals-k'),
+          ],
+          ['Graphs', 'BFS', 'Course Schedule', 'Medium', 'Not Started', lc('course-schedule')],
+          ['Graphs', 'BFS', 'Rotting Oranges', 'Medium', 'Revise', lc('rotting-oranges')],
+        ],
+      },
+    ])
+    const openFile = (name = 'DSA_Master_Tracker (1).xlsx', bytes: BlobPart = sheet) =>
+      act(() => cpImport.getState().open(new File([bytes], name)))
+    const review = () => screen.getByRole('region', { name: 'Import problem lists' })
+
+    afterEach(() => {
+      cpImport.getState().reset()
+    })
+
+    it('shows what the file would add before saving anything', async () => {
+      const { api } = await renderCp()
+      await openFile()
+
+      expect(review()).toHaveTextContent('4 LeetCode problems in “Question Bank”.')
+      expect(screen.getByLabelText('Make a list for each')).toHaveValue('Topic')
+      expect(screen.getByLabelText('Topic of each problem')).toHaveValue('Subtopic')
+      expect(review()).toHaveTextContent('Creates 1 list and adds to 1 list you already have:')
+      expect(
+        within(screen.getByRole('list', { name: 'Lists this import adds to' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['02. Arrays2', 'Graphs+1'])
+      expect(review()).toHaveTextContent(
+        'Difficulty comes from the “Difficulty” column until the platform’s is known.',
+      )
+      expect(review()).toHaveTextContent('Ticks off 1 problem the file marks solved.')
+      expect(review()).toHaveTextContent('1 problem is already in your lists')
+      expect(review()).toHaveTextContent(
+        '1 row has no problem link, so it’s left out: Big-O notes.',
+      )
+      expect(api.data.items).toHaveLength(2)
+    })
+
+    it('imports, adding to the existing list and ticking off solved problems', async () => {
+      const { api, app, user } = await renderCp()
+      await openFile()
+
+      await user.click(screen.getByRole('button', { name: 'Import 3 problems' }))
+
+      expect(await screen.findByRole('region', { name: '02. Arrays' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Import problem lists' })).not.toBeInTheDocument()
+      expect(within(list('Graphs')).getAllByRole('listitem')).toHaveLength(3)
+      // Two Sum is in both lists now, and solved in both.
+      expect(within(list('02. Arrays')).getByRole('checkbox', { name: 'Two Sum' })).toBeChecked()
+      expect(api.data.items.find((item) => item.slug === 'subarray-sum-equals-k')).toMatchObject({
+        topic: 'Prefix sums',
+        difficulty: 'Medium',
+      })
+      // The sheet's difficulty shows where the platform's isn't known, and LeetCode's wins for Two Sum.
+      const row = (name: string) =>
+        within(list('02. Arrays')).getByRole('link', { name }).closest('li')!
+      expect(row('Subarray Sum Equals K')).toHaveTextContent('Medium')
+      expect(row('Two Sum')).toHaveTextContent('Easy')
+      expect(row('Two Sum')).not.toHaveTextContent('Hard')
+      expect(app.getState().toasts.at(-1)?.message).toBe(
+        'Added 3 problems in 1 new list, and ticked off 1 problem.',
+      )
+    })
+
+    it('can put everything in one list instead', async () => {
+      const { user } = await renderCp()
+      await openFile()
+
+      await user.selectOptions(
+        screen.getByLabelText('Make a list for each'),
+        'Nothing: one list, “DSA Master Tracker”',
+      )
+
+      expect(review()).toHaveTextContent('Creates 1 list:')
+      await user.click(screen.getByRole('button', { name: 'Import 4 problems' }))
+      expect(await screen.findByRole('region', { name: 'DSA Master Tracker' })).toBeInTheDocument()
+    })
+
+    it('explains a file without problem links', async () => {
+      await renderCp()
+      const tasks = buildWorkbook([
+        {
+          name: 'Tasks',
+          rows: [
+            ['Task', 'Done'],
+            ['Read', true],
+          ],
+        },
+      ])
+      await openFile('tasks.xlsx', tasks)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'tasks.xlsx: No LeetCode, Codeforces or CodeChef problem links in this file.',
+      )
+    })
   })
 
   it('renames a list', async () => {

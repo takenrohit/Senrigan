@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from 'vitest'
 import { memoryCpApi } from '../../test/memoryCpApi.ts'
 import type { App } from '../store.ts'
 import type { CpData, Problem } from './cpApi.ts'
-import { createCpStore, itemsOf, titleOf, topicOf } from './cpStore.ts'
+import {
+  createCpStore,
+  describeImport,
+  difficultyOf,
+  itemsOf,
+  titleOf,
+  topicOf,
+} from './cpStore.ts'
 
 const twoSum: Problem = {
   platform: 'leetcode',
@@ -17,8 +24,24 @@ const seed: Partial<CpData> = {
   handles: [{ platform: 'codeforces', handle: 'rohit_cf', verified: false }],
   lists: [{ id: 'graphs', title: 'Graphs', position: 0 }],
   items: [
-    { id: 'b', listId: 'graphs', platform: 'codeforces', slug: '1950-A', topic: null, position: 1 },
-    { id: 'a', listId: 'graphs', platform: 'leetcode', slug: 'two-sum', topic: null, position: 0 },
+    {
+      id: 'b',
+      listId: 'graphs',
+      platform: 'codeforces',
+      slug: '1950-A',
+      topic: null,
+      difficulty: null,
+      position: 1,
+    },
+    {
+      id: 'a',
+      listId: 'graphs',
+      platform: 'leetcode',
+      slug: 'two-sum',
+      topic: null,
+      difficulty: null,
+      position: 0,
+    },
   ],
   solves: [
     { platform: 'codeforces', slug: '1950-A', solvedAt: '2026-12-01T10:00:00Z', source: 'manual' },
@@ -163,6 +186,73 @@ describe('cp store', () => {
     expect(itemsOf(state().items, 'graphs')).toHaveLength(2)
   })
 
+  it('imports a plan in one call, then shows the result', async () => {
+    const { api, notify, state } = await setUp()
+
+    const error = await state().importPlan({
+      lists: [
+        {
+          title: 'graphs',
+          existingId: 'graphs',
+          alreadyListed: 1,
+          items: [
+            { platform: 'leetcode', slug: 'course-schedule', topic: 'BFS', difficulty: null },
+          ],
+        },
+        {
+          title: 'Dynamic programming',
+          existingId: null,
+          alreadyListed: 0,
+          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null, difficulty: null }],
+        },
+      ],
+      solves: [{ platform: 'leetcode', slug: 'climbing-stairs', solvedAt: '2026-12-01T12:00:00Z' }],
+    })
+
+    expect(error).toBeNull()
+    expect(slugs(itemsOf(state().items, 'graphs'))).toEqual([
+      'two-sum',
+      '1950-A',
+      'course-schedule',
+    ])
+    expect(state().lists.map((list) => list.title)).toEqual(['Graphs', 'Dynamic programming'])
+    expect(state().solves['leetcode:climbing-stairs']).toBeDefined()
+    expect(api.data.items.find((item) => item.slug === 'course-schedule')?.topic).toBe('BFS')
+    expect(notify).toHaveBeenLastCalledWith({
+      message: 'Added 2 problems in 1 new list, and ticked off 1 problem.',
+    })
+  })
+
+  it('changes nothing when an import can’t be saved', async () => {
+    const { api, state } = await setUp()
+    api.fail()
+
+    const error = await state().importPlan({
+      lists: [
+        {
+          title: 'New',
+          existingId: null,
+          alreadyListed: 0,
+          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null, difficulty: null }],
+        },
+      ],
+      solves: [],
+    })
+
+    expect(error).toMatch(/nothing was changed/)
+    expect(state().lists.map((list) => list.title)).toEqual(['Graphs'])
+  })
+
+  it('shows the platform’s difficulty over a sheet’s, and the sheet’s when the platform has none', async () => {
+    const { state } = await setUp()
+    const item = (id: string) => state().items.find((candidate) => candidate.id === id)!
+
+    // Two Sum is Easy in the problem cache; 1950-A isn't in it.
+    expect(difficultyOf(state(), { ...item('a'), difficulty: 'Hard' })).toBe('Easy')
+    expect(difficultyOf(state(), { ...item('b'), difficulty: 'Medium' })).toBe('Medium')
+    expect(difficultyOf(state(), item('b'))).toBeNull()
+  })
+
   it('uses the problem’s first tag as its topic until the user sets one', async () => {
     const { state } = await setUp()
     const item = () => state().items.find((candidate) => candidate.id === 'a')!
@@ -172,5 +262,19 @@ describe('cp store', () => {
     expect(topicOf(state(), item())).toBe('Hashing')
     state().setTopic('a', '')
     expect(topicOf(state(), item())).toBe('Array')
+  })
+})
+
+describe('describeImport', () => {
+  it.each([
+    [{ listsCreated: 17, itemsAdded: 241, solvesAdded: 0 }, 'Added 241 problems in 17 new lists.'],
+    [
+      { listsCreated: 0, itemsAdded: 3, solvesAdded: 2 },
+      'Added 3 problems, and ticked off 2 problems.',
+    ],
+    [{ listsCreated: 0, itemsAdded: 0, solvesAdded: 1 }, 'Ticked off 1 problem.'],
+    [{ listsCreated: 0, itemsAdded: 0, solvesAdded: 0 }, 'Nothing new to add.'],
+  ])('%j', (result, message) => {
+    expect(describeImport(result)).toBe(message)
   })
 })

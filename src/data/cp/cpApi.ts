@@ -13,11 +13,15 @@ export interface CpList {
   position: number
 }
 
+export type Difficulty = 'Easy' | 'Medium' | 'Hard'
+
 export interface ListItem extends ProblemRef {
   id: string
   listId: string
   /** Set by the user; otherwise the problem's first tag is its topic. */
   topic: string | null
+  /** From an imported sheet. Shown only when the platform gives none. */
+  difficulty: Difficulty | null
   position: number
 }
 
@@ -30,10 +34,19 @@ export interface Solve extends ProblemRef {
 /** Public details of a problem, from the shared problem cache. */
 export interface Problem extends ProblemRef {
   title: string
-  difficulty: 'Easy' | 'Medium' | 'Hard' | null
+  difficulty: Difficulty | null
   /** Codeforces problem rating, e.g. 1400. */
   rating: number | null
   tags: string[]
+}
+
+/** What the sync job last did with a handle. */
+export interface SyncStatus {
+  platform: Platform
+  /** The handle this describes; a handle changed since hasn't been synced yet. */
+  handle: string | null
+  syncedAt: string | null
+  error: string | null
 }
 
 export interface CpData {
@@ -41,6 +54,7 @@ export interface CpData {
   lists: CpList[]
   items: ListItem[]
   solves: Solve[]
+  syncs: SyncStatus[]
 }
 
 /** The CP tracker's calls to the backend. The tables are in migrations/. */
@@ -61,6 +75,22 @@ export interface CpApi {
   deleteItem(id: string): Promise<void>
   addSolve(ref: ProblemRef, solvedAt: string): Promise<void>
   removeSolve(ref: ProblemRef): Promise<void>
+  /**
+   * Adds lists, problems and solves in one transaction. A list named like an
+   * existing one (ignoring case) gets the new problems at its end.
+   */
+  importLists(lists: ImportedList[], solves: Omit<Solve, 'source'>[]): Promise<ImportResult>
+}
+
+export interface ImportedList {
+  title: string
+  items: (ProblemRef & { topic: string | null; difficulty: Difficulty | null })[]
+}
+
+export interface ImportResult {
+  listsCreated: number
+  itemsAdded: number
+  solvesAdded: number
 }
 
 interface Result<T> {
@@ -91,6 +121,10 @@ async function everyRow<T>(page: (from: number, to: number) => PromiseLike<Resul
   }
 }
 
+export function isDifficulty(value: unknown): value is Difficulty {
+  return value === 'Easy' || value === 'Medium' || value === 'Hard'
+}
+
 function isPlatform(value: unknown): value is Platform {
   return (platforms as readonly unknown[]).includes(value)
 }
@@ -113,6 +147,7 @@ interface ItemRow {
   platform: string
   slug: string
   topic_override: string | null
+  difficulty: string | null
   position: number
 }
 
@@ -122,16 +157,17 @@ const toItem = (row: ItemRow): ListItem => ({
   platform: row.platform as Platform,
   slug: row.slug,
   topic: row.topic_override,
+  difficulty: isDifficulty(row.difficulty) ? row.difficulty : null,
   position: row.position,
 })
 
 const HANDLE_COLUMNS = 'platform, handle, verified_at'
-const ITEM_COLUMNS = 'id, list_id, platform, slug, topic_override, position'
+const ITEM_COLUMNS = 'id, list_id, platform, slug, topic_override, difficulty, position'
 
 export function amplifyCpApi(client: BackendClient): CpApi {
   return {
     async load() {
-      const [handles, lists, items, solves] = await Promise.all([
+      const [handles, lists, items, solves, syncs] = await Promise.all([
         everyRow<HandleRow>((from, to) =>
           client.from('platform_handles').select(HANDLE_COLUMNS).order('platform').range(from, to),
         ),
@@ -150,6 +186,18 @@ export function amplifyCpApi(client: BackendClient): CpApi {
               .order('slug')
               .range(from, to),
         ),
+        everyRow<{
+          platform: string
+          handle: string | null
+          synced_at: string | null
+          last_error: string | null
+        }>((from, to) =>
+          client
+            .from('sync_state')
+            .select('platform, handle, synced_at, last_error')
+            .order('platform')
+            .range(from, to),
+        ),
       ])
       return {
         handles: handles.filter((row) => isPlatform(row.platform)).map(toHandle),
@@ -162,6 +210,14 @@ export function amplifyCpApi(client: BackendClient): CpApi {
             slug: row.slug,
             solvedAt: row.solved_at,
             source: row.source === 'sync' ? 'sync' : 'manual',
+          })),
+        syncs: syncs
+          .filter((row) => isPlatform(row.platform))
+          .map((row) => ({
+            platform: row.platform as Platform,
+            handle: row.handle,
+            syncedAt: row.synced_at,
+            error: row.last_error,
           })),
       }
     },
@@ -233,12 +289,19 @@ export function amplifyCpApi(client: BackendClient): CpApi {
       check(await client.from('lists').delete().eq('id', id))
     },
 
-    async addItem({ listId, platform, slug, topic, position }) {
+    async addItem({ listId, platform, slug, topic, difficulty, position }) {
       return toItem(
         unwrap(
           await client
             .from('list_items')
-            .insert({ list_id: listId, platform, slug, topic_override: topic, position })
+            .insert({
+              list_id: listId,
+              platform,
+              slug,
+              topic_override: topic,
+              difficulty,
+              position,
+            })
             .select(ITEM_COLUMNS)
             .single(),
         ),
@@ -263,6 +326,32 @@ export function amplifyCpApi(client: BackendClient): CpApi {
 
     async removeSolve({ platform, slug }) {
       check(await client.from('solves').delete().match({ platform, slug }))
+    },
+
+    async importLists(lists, solves) {
+      const result = unwrap<{ lists_created: number; items_added: number; solves_added: number }>(
+        await client.rpc('import_cp_lists', {
+          new_lists: lists.map(({ title, items }) => ({
+            title,
+            items: items.map(({ platform, slug, topic, difficulty }) => ({
+              platform,
+              slug,
+              topic,
+              difficulty,
+            })),
+          })),
+          new_solves: solves.map(({ platform, slug, solvedAt }) => ({
+            platform,
+            slug,
+            solved_at: solvedAt,
+          })),
+        }),
+      )
+      return {
+        listsCreated: result.lists_created,
+        itemsAdded: result.items_added,
+        solvesAdded: result.solves_added,
+      }
     },
   }
 }

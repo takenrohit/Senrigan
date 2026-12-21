@@ -12,6 +12,10 @@ dist-ssr
 coverage
 *.local
 
+# AWS SAM builds and the sync job's test bundle
+.aws-sam/
+functions/sync/.build/
+
 # Amplify local backend: database password and this computer's local state
 .secrets/
 amplify.local.json
@@ -27,3 +31,5 @@ amplify.local.json
 *.njsproj
 *.sln
 *.sw?
+
+/amplify.local.json

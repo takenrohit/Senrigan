@@ -1,9 +1,20 @@
 import { createContext, useContext } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import { truncate } from '../../lib/format.ts'
+import { plural, truncate } from '../../lib/format.ts'
+import { capitalize } from '../../workbook/text.ts'
 import type { App } from '../store.ts'
-import type { CpApi, CpList, Handle, ListItem, Problem, Solve } from './cpApi.ts'
+import type {
+  CpApi,
+  CpList,
+  Difficulty,
+  Handle,
+  ImportResult,
+  ListItem,
+  Problem,
+  Solve,
+  SyncStatus,
+} from './cpApi.ts'
 import {
   fallbackTitle,
   HANDLE_PATTERN,
@@ -12,6 +23,7 @@ import {
   type Platform,
   type ProblemRef,
 } from './problems.ts'
+import type { ImportPlan } from './sheetImport.ts'
 
 export interface CpState {
   status: 'loading' | 'ready' | 'unavailable'
@@ -24,6 +36,8 @@ export interface CpState {
   solves: Record<string, Solve>
   /** Details from the problem cache, by {@link problemKey}. Missing until fetched, or if unknown. */
   problems: Record<string, Problem>
+  /** What the sync job last did with each handle. */
+  syncs: Partial<Record<Platform, SyncStatus>>
 }
 
 export interface CpActions {
@@ -41,6 +55,16 @@ export interface CpActions {
   moveItems(listId: string, orderedIds: string[]): void
   deleteItem(itemId: string): void
   toggleSolved(ref: ProblemRef): void
+  /** Saves an import in one go, then reloads. Resolves with a message if it didn't work. */
+  importPlan(plan: ImportPlan): Promise<string | null>
+}
+
+/** "Added 241 problems in 17 new lists, and ticked off 12." */
+export function describeImport({ listsCreated, itemsAdded, solvesAdded }: ImportResult): string {
+  const ticked = solvesAdded > 0 ? `ticked off ${plural(solvesAdded, 'problem')}` : ''
+  if (itemsAdded === 0) return ticked ? `${capitalize(ticked)}.` : 'Nothing new to add.'
+  const lists = listsCreated > 0 ? ` in ${plural(listsCreated, 'new list')}` : ''
+  return `Added ${plural(itemsAdded, 'problem')}${lists}${ticked ? `, and ${ticked}` : ''}.`
 }
 
 export type Cp = CpState & CpActions
@@ -70,6 +94,11 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 export function titleOf(state: Pick<CpState, 'problems'>, ref: ProblemRef): string {
   return state.problems[problemKey(ref)]?.title ?? fallbackTitle(ref)
+}
+
+/** The platform's difficulty when it gives one, otherwise the one an imported sheet gave. */
+export function difficultyOf(state: Pick<CpState, 'problems'>, item: ListItem): Difficulty | null {
+  return state.problems[problemKey(item)]?.difficulty ?? item.difficulty
 }
 
 /** The user's topic for an item, or the problem's first tag, or null. */
@@ -108,6 +137,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
       items: [],
       solves: {},
       problems: {},
+      syncs: {},
 
       async load() {
         try {
@@ -118,6 +148,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
             lists: [...data.lists].sort(byPosition),
             items: data.items,
             solves: Object.fromEntries(data.solves.map((solve) => [problemKey(solve), solve])),
+            syncs: Object.fromEntries(data.syncs.map((sync) => [sync.platform, sync])),
           })
           fetchProblems(data.items)
         } catch {
@@ -177,7 +208,13 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
         }
         const position = siblings.reduce((max, item) => Math.max(max, item.position + 1), 0)
         try {
-          const item = await api.addItem({ ...ref, listId, topic: null, position })
+          const item = await api.addItem({
+            ...ref,
+            listId,
+            topic: null,
+            difficulty: null,
+            position,
+          })
           set({ items: [...get().items, item] })
           fetchProblems([ref])
           return null
@@ -264,6 +301,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
                   platform: item.platform,
                   slug: item.slug,
                   topic: item.topic,
+                  difficulty: item.difficulty,
                   position: item.position,
                 })
                 .then((restored) => set({ items: [...get().items, restored] }))
@@ -297,6 +335,24 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
             failed()
           })
         }
+      },
+
+      async importPlan(plan) {
+        const lists = plan.lists
+          .filter((list) => list.items.length > 0)
+          .map(({ title, items }) => ({ title, items }))
+        if (lists.length === 0 && plan.solves.length === 0) {
+          return 'Everything in this file is already in your lists.'
+        }
+        let result: ImportResult
+        try {
+          result = await api.importLists(lists, plan.solves)
+        } catch {
+          return 'Couldn’t import the file, so nothing was changed. Try again.'
+        }
+        await get().load()
+        notify({ message: describeImport(result) })
+        return null
       },
     }
   })

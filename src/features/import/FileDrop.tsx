@@ -1,6 +1,8 @@
 import { FileSpreadsheet } from 'lucide-react'
 import { useEffect } from 'react'
-import { navigate, useLocation } from '../../app/router.ts'
+import { navigate, parseHash, useLocation } from '../../app/router.ts'
+import { accountStore, useAccount } from '../../data/cloud/account.ts'
+import { cpImport } from '../cp/cpImport.ts'
 import styles from './FileDrop.module.css'
 import { importSession, useImportSession } from './session.ts'
 
@@ -8,10 +10,19 @@ function carriesFiles(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes('Files') ?? false
 }
 
+/** The signed-in CP page imports dropped files as problem lists. */
+function forCp(): boolean {
+  return (
+    parseHash(window.location.hash).route === 'cp' &&
+    accountStore.getState().state.status === 'signedIn'
+  )
+}
+
 /** Accepts a spreadsheet dropped anywhere in the window and opens it for review. */
 export function FileDrop() {
   const { route } = useLocation()
   const dragging = useImportSession((state) => state.dragging)
+  const signedIn = useAccount(({ state }) => state.status === 'signedIn')
 
   useEffect(() => {
     const { setDragging, open } = importSession.getState()
@@ -40,6 +51,11 @@ export function FileDrop() {
       setDragging(false)
       const file = event.dataTransfer?.files[0]
       if (!file) return
+      // On the CP page, a spreadsheet is a list of problems to import there.
+      if (forCp()) {
+        void cpImport.getState().open(file)
+        return
+      }
       void open(file)
       navigate('import')
     }
@@ -63,7 +79,7 @@ export function FileDrop() {
     <div className={styles.overlay} aria-hidden="true">
       <div className={styles.card}>
         <FileSpreadsheet size={22} strokeWidth={1.5} />
-        Drop to import
+        {route === 'cp' && signedIn ? 'Drop to import problem lists' : 'Drop to import'}
       </div>
     </div>
   )

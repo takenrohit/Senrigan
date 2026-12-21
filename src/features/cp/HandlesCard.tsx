@@ -1,7 +1,8 @@
 import { ExternalLink } from 'lucide-react'
-import { useId, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import { useCp } from '../../data/cp/cpStore.ts'
 import { platformNames, platforms, profileUrl, type Platform } from '../../data/cp/problems.ts'
+import { formatAgo } from '../../lib/format.ts'
 import { Button } from '../../ui/Button.tsx'
 import { Card } from '../../ui/Card.tsx'
 import styles from './HandlesCard.module.css'
@@ -15,8 +16,9 @@ export function HandlesCard() {
         ))}
       </div>
       <p className={styles.hint}>
-        Senrigan only reads public profiles and never asks for your password. Ticking problems off
-        from these profiles automatically is coming next; until then, tick them by hand.
+        Every three hours Senrigan reads your public LeetCode and Codeforces profiles and ticks off
+        what you’ve solved. It never asks for a password. LeetCode only shows your 20 most recent
+        solves, so tick older ones by hand, and CodeChef problems too.
       </p>
     </Card>
   )
@@ -79,11 +81,39 @@ function HandleField({ platform }: { platform: Platform }) {
           )
         )}
       </div>
-      {error && (
+      {error ? (
         <p id={`${id}-error`} className={styles.error} role="alert">
           {error}
         </p>
+      ) : (
+        saved && !changed && <SyncLine platform={platform} handle={saved.handle} />
       )}
     </form>
   )
+}
+
+/** When the sync job last read this handle, or why it couldn't. */
+function SyncLine({ platform, handle }: { platform: Platform; handle: string }) {
+  const sync = useCp((state) => state.syncs[platform])
+  // Re-renders the "ago" each minute.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(timer)
+  }, [])
+
+  if (platform === 'codechef') {
+    return <p className={styles.status}>Tick CodeChef problems off by hand.</p>
+  }
+  // A handle changed since the last sync hasn't been read yet.
+  const current = sync?.handle === handle ? sync : undefined
+  if (current?.error) return <p className={styles.error}>{current.error}</p>
+  if (current?.syncedAt) {
+    return (
+      <p className={styles.status}>
+        Synced <time dateTime={current.syncedAt}>{formatAgo(current.syncedAt, now)}</time>
+      </p>
+    )
+  }
+  return <p className={styles.status}>Waiting for the first sync.</p>
 }

@@ -11,9 +11,10 @@
     "lint": "oxlint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run --project logic --project components",
-    "test:watch": "vitest --project logic --project components",
-    "test:db": "vitest run --project db"
+    "test": "vitest run --project logic --project components --project functions",
+    "test:watch": "vitest --project logic --project components --project functions",
+    "test:db": "vitest run --project db",
+    "sync:local": "node functions/sync/src/local.ts"
   },
   "dependencies": {
     "@aws-amplifygen3/backend-client-js": "^1.0.0",

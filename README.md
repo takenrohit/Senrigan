@@ -9,7 +9,7 @@ Files are parsed in the browser and never uploaded. Without an account, your dat
 - **Overview:** totals that roll to their new values, an activity heatmap, a timeline with each day's details on hover, the current goal with its next tasks, and a time log for each tracked activity.
 - **Tasks:** grouped by goal. Tick a task and the checkbox animates; drag rows to reorder (mouse, touch or keyboard). Changes appear at once and save in the background. If a save fails it's rolled back with a message.
 - **Goals:** a card per goal with a thin progress ring, its time window, how many days are left, its outcome, and the other columns the sheet had for it.
-- **CP:** competitive-programming problem lists, for signed-in users. Save your LeetCode, Codeforces and CodeChef usernames, make lists, and paste a problem link to add it. Each problem shows its difficulty and topic when they're known; tick it off when solved, drag to reorder, or change its topic.
+- **CP:** competitive-programming problem lists, for signed-in users. Save your LeetCode, Codeforces and CodeChef usernames, make lists, and paste a problem link to add it. Every three hours a sync job ticks off what you've solved on LeetCode and Codeforces; see [docs/sync.md](docs/sync.md). Each problem shows its difficulty and topic, and you can tick problems off by hand, drag to reorder, or change a topic.
 - **Import:** a review of every sheet before anything is created, with the option to change each verdict.
 - **Command palette:** Ctrl+K (⌘K on a Mac) searches pages, goals and tasks. Enter ticks a task off, opens a goal, or logs 15 minutes on a track.
 
@@ -47,15 +47,17 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
-| Script               | What it does                    |
-| -------------------- | ------------------------------- |
-| `npm run dev`        | Start the Vite dev server       |
-| `npm run build`      | Type-check and build to `dist/` |
-| `npm test`           | Run the Vitest suite once       |
-| `npm run test:watch` | Run Vitest in watch mode        |
-| `npm run lint`       | Lint with oxlint                |
-| `npm run format`     | Format with Prettier            |
-| `npm run typecheck`  | Type-check without building     |
+| Script               | What it does                       |
+| -------------------- | ---------------------------------- |
+| `npm run dev`        | Start the Vite dev server          |
+| `npm run build`      | Type-check and build to `dist/`    |
+| `npm test`           | Run the Vitest suite once          |
+| `npm run test:watch` | Run Vitest in watch mode           |
+| `npm run lint`       | Lint with oxlint                   |
+| `npm run format`     | Format with Prettier               |
+| `npm run typecheck`  | Type-check without building        |
+| `npm run test:db`    | Database tests (local backend)     |
+| `npm run sync:local` | One sync against the local backend |
 
 ## Stack
 

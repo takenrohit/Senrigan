@@ -39,7 +39,7 @@ export function NewList({ first, onDone }: NewListProps) {
       {first && (
         <p className={styles.intro}>
           Make a list for each topic or sheet you’re working through, then paste problem links into
-          it.
+          it. Or import a spreadsheet of problem links, or drop one on this page.
         </p>
       )}
       <label htmlFor={id} className={styles.label}>

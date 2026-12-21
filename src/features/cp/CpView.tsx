@@ -7,8 +7,10 @@ import { CpContext, createCpStore, useCp } from '../../data/cp/cpStore.ts'
 import { useApp } from '../../data/store.ts'
 import { Button, LinkButton } from '../../ui/Button.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { cpImport } from './cpImport.ts'
 import styles from './CpView.module.css'
 import { HandlesCard } from './HandlesCard.tsx'
+import { ImportButton, ImportReview } from './ImportLists.tsx'
 import { NewList } from './NewList.tsx'
 import { ProblemList } from './ProblemList.tsx'
 
@@ -58,6 +60,9 @@ function Tracker({ api }: { api: CpApi }) {
     void store.getState().load()
   }, [store])
 
+  // A file being reviewed belongs to this visit to the page and this account.
+  useEffect(() => () => cpImport.getState().reset(), [])
+
   return (
     <CpContext.Provider value={store}>
       <TrackerPage />
@@ -76,12 +81,16 @@ function TrackerPage() {
       title="CP"
       description={DESCRIPTION}
       actions={
-        ready &&
-        lists.length > 0 && (
-          <Button onClick={() => setCreating(true)} disabled={creating}>
-            <Plus size={14} aria-hidden="true" />
-            New list
-          </Button>
+        ready && (
+          <>
+            <ImportButton />
+            {lists.length > 0 && (
+              <Button onClick={() => setCreating(true)} disabled={creating}>
+                <Plus size={14} aria-hidden="true" />
+                New list
+              </Button>
+            )}
+          </>
         )
       }
     >
@@ -98,6 +107,7 @@ function TrackerPage() {
       )}
       {ready && (
         <>
+          <ImportReview />
           <HandlesCard />
           {(creating || lists.length === 0) && (
             <NewList first={lists.length === 0} onDone={() => setCreating(false)} />

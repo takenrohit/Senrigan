@@ -7,6 +7,8 @@ import { memoryRepository } from '../../data/repository.ts'
 import { createAppStore, StoreContext } from '../../data/store.ts'
 import { fakeBackend, rohit } from '../../test/fakeBackend.ts'
 import { memoryCpApi } from '../../test/memoryCpApi.ts'
+import { buildWorkbook } from '../../test/workbooks.ts'
+import { cpImport } from './cpImport.ts'
 import { CpView } from './CpView.tsx'
 
 const initial = accountStore.getState()
@@ -195,6 +197,108 @@ describe('CpView', () => {
         'Waiting for the first sync.',
       ),
     ).toBeInTheDocument()
+  })
+
+  describe('importing a spreadsheet', () => {
+    const lc = (slug: string) => `https://leetcode.com/problems/${slug}/`
+    const sheet = buildWorkbook([
+      {
+        name: 'Question Bank',
+        rows: [
+          ['Topic', 'Subtopic', 'Question', 'Status', 'Problem Link'],
+          ['01. Basics', 'Complexity', 'Big-O notes', 'Not Started', null],
+          ['02. Arrays', 'Arrays', 'Two Sum', 'Solved', lc('two-sum')],
+          [
+            '02. Arrays',
+            'Prefix sums',
+            'Subarray Sum Equals K',
+            'Not Started',
+            lc('subarray-sum-equals-k'),
+          ],
+          ['Graphs', 'BFS', 'Course Schedule', 'Not Started', lc('course-schedule')],
+          ['Graphs', 'BFS', 'Rotting Oranges', 'Revise', lc('rotting-oranges')],
+        ],
+      },
+    ])
+    const openFile = (name = 'DSA_Master_Tracker (1).xlsx', bytes: BlobPart = sheet) =>
+      act(() => cpImport.getState().open(new File([bytes], name)))
+    const review = () => screen.getByRole('region', { name: 'Import problem lists' })
+
+    afterEach(() => {
+      cpImport.getState().reset()
+    })
+
+    it('shows what the file would add before saving anything', async () => {
+      const { api } = await renderCp()
+      await openFile()
+
+      expect(review()).toHaveTextContent('4 LeetCode problems in “Question Bank”.')
+      expect(screen.getByLabelText('Make a list for each')).toHaveValue('Topic')
+      expect(screen.getByLabelText('Topic of each problem')).toHaveValue('Subtopic')
+      expect(review()).toHaveTextContent('Creates 1 list and adds to 1 list you already have:')
+      expect(
+        within(screen.getByRole('list', { name: 'Lists this import adds to' }))
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(['02. Arrays2', 'Graphs+1'])
+      expect(review()).toHaveTextContent('Ticks off 1 problem the file marks solved.')
+      expect(review()).toHaveTextContent('1 problem is already in your lists')
+      expect(review()).toHaveTextContent(
+        '1 row has no problem link, so it’s left out: Big-O notes.',
+      )
+      expect(api.data.items).toHaveLength(2)
+    })
+
+    it('imports, adding to the existing list and ticking off solved problems', async () => {
+      const { api, app, user } = await renderCp()
+      await openFile()
+
+      await user.click(screen.getByRole('button', { name: 'Import 3 problems' }))
+
+      expect(await screen.findByRole('region', { name: '02. Arrays' })).toBeInTheDocument()
+      expect(screen.queryByRole('region', { name: 'Import problem lists' })).not.toBeInTheDocument()
+      expect(within(list('Graphs')).getAllByRole('listitem')).toHaveLength(3)
+      // Two Sum is in both lists now, and solved in both.
+      expect(within(list('02. Arrays')).getByRole('checkbox', { name: 'Two Sum' })).toBeChecked()
+      expect(api.data.items.find((item) => item.slug === 'subarray-sum-equals-k')?.topic).toBe(
+        'Prefix sums',
+      )
+      expect(app.getState().toasts.at(-1)?.message).toBe(
+        'Added 3 problems in 1 new list, and ticked off 1 problem.',
+      )
+    })
+
+    it('can put everything in one list instead', async () => {
+      const { user } = await renderCp()
+      await openFile()
+
+      await user.selectOptions(
+        screen.getByLabelText('Make a list for each'),
+        'Nothing: one list, “DSA Master Tracker”',
+      )
+
+      expect(review()).toHaveTextContent('Creates 1 list:')
+      await user.click(screen.getByRole('button', { name: 'Import 4 problems' }))
+      expect(await screen.findByRole('region', { name: 'DSA Master Tracker' })).toBeInTheDocument()
+    })
+
+    it('explains a file without problem links', async () => {
+      await renderCp()
+      const tasks = buildWorkbook([
+        {
+          name: 'Tasks',
+          rows: [
+            ['Task', 'Done'],
+            ['Read', true],
+          ],
+        },
+      ])
+      await openFile('tasks.xlsx', tasks)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'tasks.xlsx: No LeetCode, Codeforces or CodeChef problem links in this file.',
+      )
+    })
   })
 
   it('renames a list', async () => {

@@ -25,7 +25,8 @@ interface SessionStore {
   reset(): void
 }
 
-function problemWith(file: File): string | null {
+/** Why Senrigan won't read this file, or null if it will. */
+export function problemWith(file: File): string | null {
   const name = file.name.toLowerCase()
   if (!ACCEPTED_EXTENSIONS.some((extension) => name.endsWith(extension))) {
     return 'Senrigan reads .xlsx, .xlsm, .xls, .ods and .csv files.'

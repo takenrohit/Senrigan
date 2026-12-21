@@ -1,9 +1,19 @@
 import { createContext, useContext } from 'react'
 import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
-import { truncate } from '../../lib/format.ts'
+import { plural, truncate } from '../../lib/format.ts'
+import { capitalize } from '../../workbook/text.ts'
 import type { App } from '../store.ts'
-import type { CpApi, CpList, Handle, ListItem, Problem, Solve, SyncStatus } from './cpApi.ts'
+import type {
+  CpApi,
+  CpList,
+  Handle,
+  ImportResult,
+  ListItem,
+  Problem,
+  Solve,
+  SyncStatus,
+} from './cpApi.ts'
 import {
   fallbackTitle,
   HANDLE_PATTERN,
@@ -12,6 +22,7 @@ import {
   type Platform,
   type ProblemRef,
 } from './problems.ts'
+import type { ImportPlan } from './sheetImport.ts'
 
 export interface CpState {
   status: 'loading' | 'ready' | 'unavailable'
@@ -43,6 +54,16 @@ export interface CpActions {
   moveItems(listId: string, orderedIds: string[]): void
   deleteItem(itemId: string): void
   toggleSolved(ref: ProblemRef): void
+  /** Saves an import in one go, then reloads. Resolves with a message if it didn't work. */
+  importPlan(plan: ImportPlan): Promise<string | null>
+}
+
+/** "Added 241 problems in 17 new lists, and ticked off 12." */
+export function describeImport({ listsCreated, itemsAdded, solvesAdded }: ImportResult): string {
+  const ticked = solvesAdded > 0 ? `ticked off ${plural(solvesAdded, 'problem')}` : ''
+  if (itemsAdded === 0) return ticked ? `${capitalize(ticked)}.` : 'Nothing new to add.'
+  const lists = listsCreated > 0 ? ` in ${plural(listsCreated, 'new list')}` : ''
+  return `Added ${plural(itemsAdded, 'problem')}${lists}${ticked ? `, and ${ticked}` : ''}.`
 }
 
 export type Cp = CpState & CpActions
@@ -301,6 +322,24 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
             failed()
           })
         }
+      },
+
+      async importPlan(plan) {
+        const lists = plan.lists
+          .filter((list) => list.items.length > 0)
+          .map(({ title, items }) => ({ title, items }))
+        if (lists.length === 0 && plan.solves.length === 0) {
+          return 'Everything in this file is already in your lists.'
+        }
+        let result: ImportResult
+        try {
+          result = await api.importLists(lists, plan.solves)
+        } catch {
+          return 'Couldn’t import the file, so nothing was changed. Try again.'
+        }
+        await get().load()
+        notify({ message: describeImport(result) })
+        return null
       },
     }
   })

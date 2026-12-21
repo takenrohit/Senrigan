@@ -3,7 +3,7 @@ import { useStore } from 'zustand'
 import { createStore, type StoreApi } from 'zustand/vanilla'
 import { truncate } from '../../lib/format.ts'
 import type { App } from '../store.ts'
-import type { CpApi, CpList, Handle, ListItem, Problem, Solve } from './cpApi.ts'
+import type { CpApi, CpList, Handle, ListItem, Problem, Solve, SyncStatus } from './cpApi.ts'
 import {
   fallbackTitle,
   HANDLE_PATTERN,
@@ -24,6 +24,8 @@ export interface CpState {
   solves: Record<string, Solve>
   /** Details from the problem cache, by {@link problemKey}. Missing until fetched, or if unknown. */
   problems: Record<string, Problem>
+  /** What the sync job last did with each handle. */
+  syncs: Partial<Record<Platform, SyncStatus>>
 }
 
 export interface CpActions {
@@ -108,6 +110,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
       items: [],
       solves: {},
       problems: {},
+      syncs: {},
 
       async load() {
         try {
@@ -118,6 +121,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
             lists: [...data.lists].sort(byPosition),
             items: data.items,
             solves: Object.fromEntries(data.solves.map((solve) => [problemKey(solve), solve])),
+            syncs: Object.fromEntries(data.syncs.map((sync) => [sync.platform, sync])),
           })
           fetchProblems(data.items)
         } catch {

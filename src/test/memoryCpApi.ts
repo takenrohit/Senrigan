@@ -10,7 +10,14 @@ export interface MemoryCpApi extends CpApi {
 
 /** A CP backend held in memory, for tests. */
 export function memoryCpApi(seed: Partial<CpData> = {}, cache: Problem[] = []): MemoryCpApi {
-  const data: CpData = { handles: [], lists: [], items: [], solves: [], ...structuredClone(seed) }
+  const data: CpData = {
+    handles: [],
+    lists: [],
+    items: [],
+    solves: [],
+    syncs: [],
+    ...structuredClone(seed),
+  }
   let failing = false
   let next = 0
   const createId = () => `id-${++next}`

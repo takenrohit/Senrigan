@@ -65,6 +65,11 @@
   font-size: 12px;
 }
 
+.status {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
 .hint {
   color: var(--text-faint);
   font-size: 12px;

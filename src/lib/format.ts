@@ -56,6 +56,26 @@ export function formatDateTime(iso: string): string {
   return dateTime.format(new Date(iso))
 }
 
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' })
+const steps: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['minute', 60],
+  ['hour', 24],
+  ['day', 30],
+  ['month', 12],
+  ['year', Infinity],
+]
+
+/** "just now", "12 minutes ago", "3 hours ago", "yesterday". */
+export function formatAgo(iso: string, now: Date = new Date()): string {
+  let amount = (now.getTime() - Date.parse(iso)) / 60_000
+  if (amount < 1) return 'just now'
+  for (const [unit, next] of steps) {
+    if (amount < next) return relative.format(-Math.floor(amount), unit)
+    amount /= next
+  }
+  return relative.format(-Math.floor(amount), 'year')
+}
+
 /** Formats a calendar date (`YYYY-MM-DD`) without shifting it through UTC. */
 export function formatDate(iso: ISODate): string {
   return date.format(parseISODate(iso))

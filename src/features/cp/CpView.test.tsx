@@ -155,6 +155,48 @@ describe('CpView', () => {
     ])
   })
 
+  it('shows when each handle was last synced, or why it couldn’t be', async () => {
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+    await renderCp({
+      handles: [
+        { platform: 'leetcode', handle: 'rohit_k', verified: false },
+        { platform: 'codeforces', handle: 'nobody', verified: false },
+        { platform: 'codechef', handle: 'rohit_cc', verified: false },
+      ],
+      syncs: [
+        { platform: 'leetcode', handle: 'rohit_k', syncedAt: minutesAgo(12), error: null },
+        {
+          platform: 'codeforces',
+          handle: 'nobody',
+          syncedAt: null,
+          error: 'No Codeforces user has the handle nobody.',
+        },
+      ],
+    })
+
+    const field = (name: string) => screen.getByLabelText(name).closest('form')!
+    expect(field('LeetCode')).toHaveTextContent('Synced 12 minutes ago')
+    expect(field('Codeforces')).toHaveTextContent('No Codeforces user has the handle nobody.')
+    expect(field('CodeChef')).toHaveTextContent('Tick CodeChef problems off by hand.')
+  })
+
+  it('waits for the first sync of a new handle', async () => {
+    const { user } = await renderCp({
+      syncs: [
+        { platform: 'leetcode', handle: 'old_name', syncedAt: '2026-12-01T00:00:00Z', error: null },
+      ],
+    })
+
+    await user.type(screen.getByLabelText('LeetCode'), 'new_name')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(
+      await within(screen.getByLabelText('LeetCode').closest('form')!).findByText(
+        'Waiting for the first sync.',
+      ),
+    ).toBeInTheDocument()
+  })
+
   it('renames a list', async () => {
     const { api, user } = await renderCp()
 

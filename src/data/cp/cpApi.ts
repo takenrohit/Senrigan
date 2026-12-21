@@ -36,11 +36,21 @@ export interface Problem extends ProblemRef {
   tags: string[]
 }
 
+/** What the sync job last did with a handle. */
+export interface SyncStatus {
+  platform: Platform
+  /** The handle this describes; a handle changed since hasn't been synced yet. */
+  handle: string | null
+  syncedAt: string | null
+  error: string | null
+}
+
 export interface CpData {
   handles: Handle[]
   lists: CpList[]
   items: ListItem[]
   solves: Solve[]
+  syncs: SyncStatus[]
 }
 
 /** The CP tracker's calls to the backend. The tables are in migrations/. */
@@ -131,7 +141,7 @@ const ITEM_COLUMNS = 'id, list_id, platform, slug, topic_override, position'
 export function amplifyCpApi(client: BackendClient): CpApi {
   return {
     async load() {
-      const [handles, lists, items, solves] = await Promise.all([
+      const [handles, lists, items, solves, syncs] = await Promise.all([
         everyRow<HandleRow>((from, to) =>
           client.from('platform_handles').select(HANDLE_COLUMNS).order('platform').range(from, to),
         ),
@@ -150,6 +160,18 @@ export function amplifyCpApi(client: BackendClient): CpApi {
               .order('slug')
               .range(from, to),
         ),
+        everyRow<{
+          platform: string
+          handle: string | null
+          synced_at: string | null
+          last_error: string | null
+        }>((from, to) =>
+          client
+            .from('sync_state')
+            .select('platform, handle, synced_at, last_error')
+            .order('platform')
+            .range(from, to),
+        ),
       ])
       return {
         handles: handles.filter((row) => isPlatform(row.platform)).map(toHandle),
@@ -162,6 +184,14 @@ export function amplifyCpApi(client: BackendClient): CpApi {
             slug: row.slug,
             solvedAt: row.solved_at,
             source: row.source === 'sync' ? 'sync' : 'manual',
+          })),
+        syncs: syncs
+          .filter((row) => isPlatform(row.platform))
+          .map((row) => ({
+            platform: row.platform as Platform,
+            handle: row.handle,
+            syncedAt: row.synced_at,
+            error: row.last_error,
           })),
       }
     },

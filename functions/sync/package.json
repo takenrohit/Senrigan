@@ -1,0 +1,15 @@
+{
+  "name": "senrigan-sync",
+  "private": true,
+  "description": "Reads users' solved problems from LeetCode and Codeforces. See docs/sync.md.",
+  "type": "module",
+  "scripts": {
+    "bundle": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=esm --main-fields=module,main --outfile=.build/index.mjs \"--banner:js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\""
+  },
+  "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "^1.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

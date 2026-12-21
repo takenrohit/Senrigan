@@ -1,0 +1,63 @@
+# The sync job, deployed once per environment with AWS SAM. See docs/sync.md.
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Senrigan's sync job, which reads solved problems from LeetCode and Codeforces.
+
+Parameters:
+  BackendUrl:
+    Type: String
+    Description: BackendUrl from `aws amplifygen3 backend info`.
+  BranchArn:
+    Type: String
+    Description: BranchArn from `aws amplifygen3 backend info`.
+
+Resources:
+  Sync:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        EntryPoints:
+          - src/index.ts
+        Format: esm
+        OutExtension:
+          - .js=.mjs
+        Target: node24
+        MainFields: module,main
+        # Some bundled dependencies still call require(); this gives them one.
+        Banner:
+          - js=import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);
+    Properties:
+      CodeUri: sync/
+      Handler: index.handler
+      Runtime: nodejs24.x
+      Architectures: [arm64]
+      MemorySize: 256
+      # A run of 40 handles takes a couple of minutes, most of it waiting between requests.
+      Timeout: 300
+      Environment:
+        Variables:
+          AMPLIFY_BACKEND_URL: !Ref BackendUrl
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action: amplifygen3:Connect
+              Resource: !Ref BranchArn
+      Events:
+        EveryThreeHours:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: rate(3 hours)
+            # A failed run isn't retried; the next one picks up where it left off.
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+
+  SyncLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${Sync}
+      RetentionInDays: 14
+
+Outputs:
+  FunctionName:
+    Value: !Ref Sync

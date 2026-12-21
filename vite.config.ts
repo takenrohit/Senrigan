@@ -14,6 +14,10 @@ export default defineConfig({
         test: { name: 'logic', include: ['src/**/*.test.ts'], environment: 'node' },
       },
       {
+        extends: true,
+        test: { name: 'functions', include: ['functions/**/*.test.ts'], environment: 'node' },
+      },
+      {
         // Needs a running backend: `aws amplifygen3 local run`, then `npm run test:db`.
         extends: true,
         test: {
@@ -21,6 +25,8 @@ export default defineConfig({
           include: ['db/**/*.test.ts'],
           environment: 'node',
           testTimeout: 20_000,
+          // The files share one database, and the sync test claims every user's handles.
+          fileParallelism: false,
         },
       },
       {

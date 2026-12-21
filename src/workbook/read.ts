@@ -40,7 +40,9 @@ function toCell(cell: CellObject | undefined, date1904: boolean): Cell | null {
     }
     case 's': {
       const value = String(cell.v ?? '').trim()
-      return PLACEHOLDER.test(value) ? null : { kind: 'text', value }
+      if (PLACEHOLDER.test(value)) return null
+      const link = cell.l?.Target?.trim()
+      return link ? { kind: 'text', value, link } : { kind: 'text', value }
     }
     default:
       // 'e' (error) and 'z' (blank stub) carry no usable value.

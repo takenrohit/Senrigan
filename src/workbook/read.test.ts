@@ -31,6 +31,22 @@ describe('readWorkbook', () => {
     ])
   })
 
+  it('keeps a text cell’s hyperlink', () => {
+    const file = buildWorkbook([
+      {
+        name: 'Problems',
+        rows: [
+          ['Problem'],
+          [{ t: 's', v: 'Two Sum', l: { Target: 'https://leetcode.com/problems/two-sum/' } }],
+        ],
+      },
+    ])
+    const [sheet] = readWorkbook(file, 'problems.xlsx').sheets
+    expect(sheet?.rows[1]).toEqual([
+      { kind: 'text', value: 'Two Sum', link: 'https://leetcode.com/problems/two-sum/' },
+    ])
+  })
+
   it('keeps sheet order and visibility', () => {
     const file = buildWorkbook([
       { name: 'Tasks', rows: [['Task'], ['One']] },

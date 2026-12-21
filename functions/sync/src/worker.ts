@@ -16,7 +16,7 @@ export interface SyncOptions {
   maxJobs?: number
   /** How long a run holds its jobs. Longer than the function's timeout, so runs never overlap. */
   leaseSeconds?: number
-  /** Problems from users' lists whose details are looked up per run. */
+  /** Problems from users' lists whose details are looked up per run: 15 LeetCode requests at most. */
   maxLookups?: number
   log?: (event: Record<string, unknown>) => void
 }
@@ -76,7 +76,7 @@ export async function runSync(
     now = () => new Date(),
     maxJobs = 40,
     leaseSeconds = 600,
-    maxLookups = 60,
+    maxLookups = 300,
     log = () => {},
   }: SyncOptions = {},
 ): Promise<SyncSummary> {

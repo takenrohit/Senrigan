@@ -18,7 +18,7 @@ Senrigan never asks for passwords or session cookies. Everything it reads is pub
 2. For each handle, the job reads new solves and saves them to `solves` with `source = 'sync'`. A problem already ticked off keeps its row and its date.
 3. It caches the details of newly solved problems in `problem_cache`. Codeforces sends them with the submissions; LeetCode problems are looked up, 20 per request.
 4. It records the result in `sync_state`: when it finished and when the handle is next due, about three hours later. After a failure, it waits 15 minutes, then 30, 60 and so on up to 12 hours. A handle the platform doesn't know waits a day. The error shows under the handle on the CP page.
-5. Last, `uncached_problems` lists up to 60 problems from users' lists that the cache doesn't know yet, and the job looks them up.
+5. Last, `uncached_problems` lists up to 300 problems from users' lists that the cache doesn't know yet, and the job looks them up.
 
 Users can read their own `sync_state` rows but not write them. Only the job, which runs as `service_role`, can call the two functions.
 

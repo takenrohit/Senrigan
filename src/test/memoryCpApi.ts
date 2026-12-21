@@ -102,5 +102,32 @@ export function memoryCpApi(seed: Partial<CpData> = {}, cache: Problem[] = []): 
       call(() => {
         data.solves = data.solves.filter((solve) => !same(ref)(solve))
       }),
+
+    // Mirrors the import_cp_lists database function.
+    importLists: (lists, solves) =>
+      call(() => {
+        const result = { listsCreated: 0, itemsAdded: 0, solvesAdded: 0 }
+        for (const { title, items } of lists) {
+          let list = data.lists.find((l) => l.title.toLowerCase() === title.toLowerCase())
+          if (!list) {
+            list = { id: createId(), title, position: data.lists.length }
+            data.lists.push(list)
+            result.listsCreated++
+          }
+          const listId = list.id
+          let position = data.items.filter((item) => item.listId === listId).length
+          for (const item of items) {
+            if (data.items.some((other) => other.listId === listId && same(item)(other))) continue
+            data.items.push({ ...item, id: createId(), listId, position: position++ })
+            result.itemsAdded++
+          }
+        }
+        for (const solve of solves) {
+          if (data.solves.some(same(solve))) continue
+          data.solves.push({ ...solve, source: 'manual' })
+          result.solvesAdded++
+        }
+        return result
+      }),
   }
 }

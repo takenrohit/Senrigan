@@ -71,6 +71,22 @@ export interface CpApi {
   deleteItem(id: string): Promise<void>
   addSolve(ref: ProblemRef, solvedAt: string): Promise<void>
   removeSolve(ref: ProblemRef): Promise<void>
+  /**
+   * Adds lists, problems and solves in one transaction. A list named like an
+   * existing one (ignoring case) gets the new problems at its end.
+   */
+  importLists(lists: ImportedList[], solves: Omit<Solve, 'source'>[]): Promise<ImportResult>
+}
+
+export interface ImportedList {
+  title: string
+  items: (ProblemRef & { topic: string | null })[]
+}
+
+export interface ImportResult {
+  listsCreated: number
+  itemsAdded: number
+  solvesAdded: number
 }
 
 interface Result<T> {
@@ -293,6 +309,27 @@ export function amplifyCpApi(client: BackendClient): CpApi {
 
     async removeSolve({ platform, slug }) {
       check(await client.from('solves').delete().match({ platform, slug }))
+    },
+
+    async importLists(lists, solves) {
+      const result = unwrap<{ lists_created: number; items_added: number; solves_added: number }>(
+        await client.rpc('import_cp_lists', {
+          new_lists: lists.map(({ title, items }) => ({
+            title,
+            items: items.map(({ platform, slug, topic }) => ({ platform, slug, topic })),
+          })),
+          new_solves: solves.map(({ platform, slug, solvedAt }) => ({
+            platform,
+            slug,
+            solved_at: solvedAt,
+          })),
+        }),
+      )
+      return {
+        listsCreated: result.lists_created,
+        itemsAdded: result.items_added,
+        solvesAdded: result.solves_added,
+      }
     },
   }
 }

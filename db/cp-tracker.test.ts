@@ -345,6 +345,84 @@ describe('the app’s CP calls', () => {
   })
 })
 
+describe('import_cp_lists', () => {
+  it('adds lists, problems and solves in one call, merging lists by name', async () => {
+    const erin = await signUp('erin')
+    const api = amplifyCpApi(erin.client)
+    const graphs = await api.createList('Graphs', 0)
+    await api.addItem({
+      listId: graphs.id,
+      platform: 'leetcode',
+      slug: 'course-schedule',
+      topic: null,
+      position: 0,
+    })
+    await api.addSolve({ platform: 'leetcode', slug: 'two-sum' }, '2026-11-01T00:00:00.000Z')
+
+    const result = await api.importLists(
+      [
+        {
+          title: 'graphs',
+          items: [
+            { platform: 'leetcode', slug: 'course-schedule', topic: 'BFS' },
+            { platform: 'leetcode', slug: 'rotting-oranges', topic: 'BFS' },
+          ],
+        },
+        {
+          title: '02. Arrays',
+          items: [
+            { platform: 'leetcode', slug: 'two-sum', topic: 'Hashing' },
+            { platform: 'codeforces', slug: '4-A', topic: null },
+          ],
+        },
+      ],
+      [
+        { platform: 'leetcode', slug: 'two-sum', solvedAt: '2026-12-01T12:00:00.000Z' },
+        { platform: 'codeforces', slug: '4-A', solvedAt: '2026-12-02T12:00:00.000Z' },
+      ],
+    )
+
+    expect(result).toEqual({ listsCreated: 1, itemsAdded: 3, solvesAdded: 1 })
+    const data = await api.load()
+    expect(data.lists.map((list) => [list.title, list.position]).sort()).toEqual([
+      ['02. Arrays', 1],
+      ['Graphs', 0],
+    ])
+    const inGraphs = data.items
+      .filter((item) => item.listId === graphs.id)
+      .sort((a, b) => a.position - b.position)
+    // The problem already in the list keeps its place and its (empty) topic; the new one follows.
+    expect(inGraphs.map(({ slug, topic }) => ({ slug, topic }))).toEqual([
+      { slug: 'course-schedule', topic: null },
+      { slug: 'rotting-oranges', topic: 'BFS' },
+    ])
+    // A solve that was already recorded keeps its date.
+    const twoSum = data.solves.find((solve) => solve.slug === 'two-sum')
+    expect(twoSum?.solvedAt).toMatch(/^2026-11-01/)
+  })
+
+  it('saves nothing when any part is refused', async () => {
+    const fred = await signUp('fred')
+    const api = amplifyCpApi(fred.client)
+
+    await expect(
+      api.importLists(
+        [
+          { title: 'Fine', items: [{ platform: 'leetcode', slug: 'two-sum', topic: null }] },
+          { title: 'Bad', items: [{ platform: 'leetcode', slug: 'not a slug!', topic: null }] },
+        ],
+        [],
+      ),
+    ).rejects.toThrow(/check constraint/)
+    expect((await api.load()).lists).toEqual([])
+  })
+
+  it('isn’t open to signed-out visitors', async () => {
+    const { error } = await anon.rpc('import_cp_lists', { new_lists: [], new_solves: [] })
+    expect(error).not.toBeNull()
+  })
+})
+
 describe('signed out', () => {
   it('can’t read anyone’s handles or lists', async () => {
     for (const table of ['platform_handles', 'lists', 'list_items']) {

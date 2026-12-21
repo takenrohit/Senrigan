@@ -289,6 +289,7 @@ describe('the app’s CP calls', () => {
       platform: 'leetcode',
       slug: 'two-sum',
       topic: null,
+      difficulty: null,
       position: 0,
     })
     const cf = await api.addItem({
@@ -296,6 +297,7 @@ describe('the app’s CP calls', () => {
       platform: 'codeforces',
       slug: '1950-A',
       topic: null,
+      difficulty: 'Easy',
       position: 1,
     })
     await api.setTopic(twoSum.id, 'Hashing')
@@ -308,11 +310,22 @@ describe('the app’s CP calls', () => {
     expect(
       data.items
         .sort((a, b) => a.position - b.position)
-        .map(({ slug, topic, position }) => ({ slug, topic, position })),
+        .map(({ slug, topic, difficulty, position }) => ({ slug, topic, difficulty, position })),
     ).toEqual([
-      { slug: '1950-A', topic: null, position: 0 },
-      { slug: 'two-sum', topic: 'Hashing', position: 1 },
+      { slug: '1950-A', topic: null, difficulty: 'Easy', position: 0 },
+      { slug: 'two-sum', topic: 'Hashing', difficulty: null, position: 1 },
     ])
+
+    // Difficulty is set when an item is added, and never edited afterwards.
+    const edit = await carol.client
+      .from('list_items')
+      .update({ difficulty: 'Hard' })
+      .eq('id', cf.id)
+    expect(edit.error?.code).toBe('42501')
+    const bad = await carol.client
+      .from('list_items')
+      .insert({ list_id: list.id, platform: 'leetcode', slug: 'lru-cache', difficulty: 'Brutal' })
+    expect(bad.error?.code).toBe('23514')
     expect(data.solves).toEqual([
       {
         platform: 'leetcode',
@@ -355,6 +368,7 @@ describe('import_cp_lists', () => {
       platform: 'leetcode',
       slug: 'course-schedule',
       topic: null,
+      difficulty: null,
       position: 0,
     })
     await api.addSolve({ platform: 'leetcode', slug: 'two-sum' }, '2026-11-01T00:00:00.000Z')
@@ -364,15 +378,15 @@ describe('import_cp_lists', () => {
         {
           title: 'graphs',
           items: [
-            { platform: 'leetcode', slug: 'course-schedule', topic: 'BFS' },
-            { platform: 'leetcode', slug: 'rotting-oranges', topic: 'BFS' },
+            { platform: 'leetcode', slug: 'course-schedule', topic: 'BFS', difficulty: 'Hard' },
+            { platform: 'leetcode', slug: 'rotting-oranges', topic: 'BFS', difficulty: 'Medium' },
           ],
         },
         {
           title: '02. Arrays',
           items: [
-            { platform: 'leetcode', slug: 'two-sum', topic: 'Hashing' },
-            { platform: 'codeforces', slug: '4-A', topic: null },
+            { platform: 'leetcode', slug: 'two-sum', topic: 'Hashing', difficulty: null },
+            { platform: 'codeforces', slug: '4-A', topic: null, difficulty: null },
           ],
         },
       ],
@@ -391,10 +405,10 @@ describe('import_cp_lists', () => {
     const inGraphs = data.items
       .filter((item) => item.listId === graphs.id)
       .sort((a, b) => a.position - b.position)
-    // The problem already in the list keeps its place and its (empty) topic; the new one follows.
-    expect(inGraphs.map(({ slug, topic }) => ({ slug, topic }))).toEqual([
-      { slug: 'course-schedule', topic: null },
-      { slug: 'rotting-oranges', topic: 'BFS' },
+    // The problem already in the list keeps its place, topic and difficulty; the new one follows.
+    expect(inGraphs.map(({ slug, topic, difficulty }) => ({ slug, topic, difficulty }))).toEqual([
+      { slug: 'course-schedule', topic: null, difficulty: null },
+      { slug: 'rotting-oranges', topic: 'BFS', difficulty: 'Medium' },
     ])
     // A solve that was already recorded keeps its date.
     const twoSum = data.solves.find((solve) => solve.slug === 'two-sum')
@@ -408,8 +422,14 @@ describe('import_cp_lists', () => {
     await expect(
       api.importLists(
         [
-          { title: 'Fine', items: [{ platform: 'leetcode', slug: 'two-sum', topic: null }] },
-          { title: 'Bad', items: [{ platform: 'leetcode', slug: 'not a slug!', topic: null }] },
+          {
+            title: 'Fine',
+            items: [{ platform: 'leetcode', slug: 'two-sum', topic: null, difficulty: null }],
+          },
+          {
+            title: 'Bad',
+            items: [{ platform: 'leetcode', slug: 'not a slug!', topic: null, difficulty: null }],
+          },
         ],
         [],
       ),

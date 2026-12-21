@@ -13,11 +13,15 @@ export interface CpList {
   position: number
 }
 
+export type Difficulty = 'Easy' | 'Medium' | 'Hard'
+
 export interface ListItem extends ProblemRef {
   id: string
   listId: string
   /** Set by the user; otherwise the problem's first tag is its topic. */
   topic: string | null
+  /** From an imported sheet. Shown only when the platform gives none. */
+  difficulty: Difficulty | null
   position: number
 }
 
@@ -30,7 +34,7 @@ export interface Solve extends ProblemRef {
 /** Public details of a problem, from the shared problem cache. */
 export interface Problem extends ProblemRef {
   title: string
-  difficulty: 'Easy' | 'Medium' | 'Hard' | null
+  difficulty: Difficulty | null
   /** Codeforces problem rating, e.g. 1400. */
   rating: number | null
   tags: string[]
@@ -80,7 +84,7 @@ export interface CpApi {
 
 export interface ImportedList {
   title: string
-  items: (ProblemRef & { topic: string | null })[]
+  items: (ProblemRef & { topic: string | null; difficulty: Difficulty | null })[]
 }
 
 export interface ImportResult {
@@ -117,6 +121,10 @@ async function everyRow<T>(page: (from: number, to: number) => PromiseLike<Resul
   }
 }
 
+export function isDifficulty(value: unknown): value is Difficulty {
+  return value === 'Easy' || value === 'Medium' || value === 'Hard'
+}
+
 function isPlatform(value: unknown): value is Platform {
   return (platforms as readonly unknown[]).includes(value)
 }
@@ -139,6 +147,7 @@ interface ItemRow {
   platform: string
   slug: string
   topic_override: string | null
+  difficulty: string | null
   position: number
 }
 
@@ -148,11 +157,12 @@ const toItem = (row: ItemRow): ListItem => ({
   platform: row.platform as Platform,
   slug: row.slug,
   topic: row.topic_override,
+  difficulty: isDifficulty(row.difficulty) ? row.difficulty : null,
   position: row.position,
 })
 
 const HANDLE_COLUMNS = 'platform, handle, verified_at'
-const ITEM_COLUMNS = 'id, list_id, platform, slug, topic_override, position'
+const ITEM_COLUMNS = 'id, list_id, platform, slug, topic_override, difficulty, position'
 
 export function amplifyCpApi(client: BackendClient): CpApi {
   return {
@@ -279,12 +289,19 @@ export function amplifyCpApi(client: BackendClient): CpApi {
       check(await client.from('lists').delete().eq('id', id))
     },
 
-    async addItem({ listId, platform, slug, topic, position }) {
+    async addItem({ listId, platform, slug, topic, difficulty, position }) {
       return toItem(
         unwrap(
           await client
             .from('list_items')
-            .insert({ list_id: listId, platform, slug, topic_override: topic, position })
+            .insert({
+              list_id: listId,
+              platform,
+              slug,
+              topic_override: topic,
+              difficulty,
+              position,
+            })
             .select(ITEM_COLUMNS)
             .single(),
         ),
@@ -316,7 +333,12 @@ export function amplifyCpApi(client: BackendClient): CpApi {
         await client.rpc('import_cp_lists', {
           new_lists: lists.map(({ title, items }) => ({
             title,
-            items: items.map(({ platform, slug, topic }) => ({ platform, slug, topic })),
+            items: items.map(({ platform, slug, topic, difficulty }) => ({
+              platform,
+              slug,
+              topic,
+              difficulty,
+            })),
           })),
           new_solves: solves.map(({ platform, slug, solvedAt }) => ({
             platform,

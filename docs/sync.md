@@ -1,25 +1,26 @@
 # The sync job
 
-The sync job ticks problems off the CP page by itself. Every three hours it reads each user's public LeetCode and Codeforces profile, saves the problems they've solved, and looks up titles, difficulties and tags for the problems in everyone's lists.
+The sync job ticks problems off the CP page by itself. Every three hours it reads each user's public LeetCode and Codeforces profile, saves the problems they've solved, and looks up titles, difficulties and tags for the problems in everyone's lists. It also saves both platforms' upcoming contests for the CP page's contest list.
 
 It's an AWS Lambda function in [`functions/sync`](../functions/sync), started by an EventBridge Scheduler schedule. Both are defined in [`functions/template.yaml`](../functions/template.yaml) and deployed with AWS SAM, separately from the site.
 
 ## What it reads
 
-- **Codeforces:** the public API (`user.status`, `problemset.problems`), one request every two seconds, the limit Codeforces publishes. The first sync reads a handle's whole history. Later syncs read only submissions newer than the last one seen.
-- **LeetCode:** the GraphQL endpoint that leetcode.com's own pages use, one request a second. LeetCode shows anyone only a user's 20 most recent accepted submissions, so the first sync can't see older solves. Users tick those by hand. LeetCode has no public API and its terms don't allow scraping, so this part can stop working or be blocked at any time. If that happens, Codeforces keeps syncing and LeetCode syncs show an error on the CP page.
+- **Codeforces:** the public API (`user.status`, `problemset.problems`, `contest.list`), one request every two seconds, the limit Codeforces publishes. The first sync reads a handle's whole history. Later syncs read only submissions newer than the last one seen.
+- **LeetCode:** the GraphQL endpoint that leetcode.com's own pages use (`recentAcSubmissionList`, `question`, `upcomingContests`), one request a second. LeetCode shows anyone only a user's 20 most recent accepted submissions, so the first sync can't see older solves. Users tick those by hand. LeetCode has no public API and its terms don't allow scraping, so this part can stop working or be blocked at any time. If that happens, Codeforces keeps syncing and LeetCode syncs show an error on the CP page.
 
 Senrigan never asks for passwords or session cookies. Everything it reads is public.
 
 ## How a run works
 
-1. `claim_sync_jobs` makes sure every LeetCode and Codeforces handle has a row in `sync_state`, then claims up to 40 that are due. A handle is due when it has never been synced, its next sync time has passed, or its owner changed it. Claimed rows are locked for 10 minutes, so two runs never sync the same handle.
-2. For each handle, the job reads new solves and saves them to `solves` with `source = 'sync'`. A problem already ticked off keeps its row and its date.
-3. It caches the details of newly solved problems in `problem_cache`. Codeforces sends them with the submissions; LeetCode problems are looked up, 20 per request.
-4. It records the result in `sync_state`: when it finished and when the handle is next due, about three hours later. After a failure, it waits 15 minutes, then 30, 60 and so on up to 12 hours. A handle the platform doesn't know waits a day. The error shows under the handle on the CP page.
-5. Last, `uncached_problems` lists up to 300 problems from users' lists that the cache doesn't know yet, and the job looks them up.
+1. For each platform, the job reads the contests that are coming up or running and saves them with `save_contests`. In one transaction, that saves new and moved contests, deletes upcoming ones the platform no longer lists (cancelled), and deletes finished ones. A platform that can't be read keeps the contests it had.
+2. `claim_sync_jobs` makes sure every LeetCode and Codeforces handle has a row in `sync_state`, then claims up to 40 that are due. A handle is due when it has never been synced, its next sync time has passed, or its owner changed it. Claimed rows are locked for 10 minutes, so two runs never sync the same handle.
+3. For each handle, the job reads new solves and saves them to `solves` with `source = 'sync'`. A problem already ticked off keeps its row and its date.
+4. It caches the details of newly solved problems in `problem_cache`. Codeforces sends them with the submissions; LeetCode problems are looked up, 20 per request.
+5. It records the result in `sync_state`: when it finished and when the handle is next due, about three hours later. After a failure, it waits 15 minutes, then 30, 60 and so on up to 12 hours. A handle the platform doesn't know waits a day. The error shows under the handle on the CP page.
+6. Last, `uncached_problems` lists up to 300 problems from users' lists that the cache doesn't know yet, and the job looks them up.
 
-Users can read their own `sync_state` rows but not write them. Only the job, which runs as `service_role`, can call the two functions.
+Users can read their own `sync_state` rows but not write them. Anyone can read `contests`, signed in or not. Only the job, which runs as `service_role`, can write it or call the job's functions.
 
 ## Run it on your computer
 
@@ -64,7 +65,7 @@ You need the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-mo
    aws lambda invoke --function-name <FunctionName> out.json
    ```
 
-   `out.json` shows the run's summary, such as `{"synced":1,"failed":0,"solvesFound":12,"problemsCached":12}`.
+   `out.json` shows the run's summary, such as `{"synced":1,"failed":0,"solvesFound":12,"problemsCached":12,"contestsSaved":7}`.
 
 5. Read its logs:
 

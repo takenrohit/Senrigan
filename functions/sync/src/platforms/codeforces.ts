@@ -22,6 +22,15 @@ interface CfSubmission {
   problem: CfProblem
 }
 
+interface CfContest {
+  id: number
+  name: string
+  /** BEFORE, CODING, PENDING_SYSTEM_TEST, SYSTEM_TEST or FINISHED. */
+  phase: string
+  durationSeconds: number
+  startTimeSeconds?: number
+}
+
 interface CfAnswer<T> {
   status: 'OK' | 'FAILED'
   comment?: string
@@ -101,6 +110,30 @@ export function codeforces(client: PoliteClient): Platform {
       return problems.flatMap((problem) => {
         const slug = slugOf(problem)
         return slug && wanted.has(slug) ? [detailsOf(problem, slug)] : []
+      })
+    },
+
+    async fetchContests() {
+      // Every contest Codeforces has run, newest first; only the ones still to come or running count.
+      const contests = await call<CfContest[]>('contest.list', { gym: 'false' })
+      return contests.flatMap((contest) => {
+        if (
+          (contest.phase !== 'BEFORE' && contest.phase !== 'CODING') ||
+          contest.startTimeSeconds === undefined ||
+          !(contest.durationSeconds > 0)
+        ) {
+          return []
+        }
+        const startsAt = new Date(contest.startTimeSeconds * 1000)
+        return [
+          {
+            id: String(contest.id),
+            title: contest.name.slice(0, 200),
+            startsAt,
+            endsAt: new Date(+startsAt + contest.durationSeconds * 1000),
+            url: `https://codeforces.com/contests/${contest.id}`,
+          },
+        ]
       })
     },
   }

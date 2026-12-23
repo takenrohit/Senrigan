@@ -111,6 +111,48 @@ describe('codeforces', () => {
     await expect(platform.fetchSolved('nobody', null)).rejects.toBeInstanceOf(HandleNotFound)
   })
 
+  it('reads contests that are coming up or running', async () => {
+    const contest = (id: number, phase: string, start: string, minutes = 120) => ({
+      id,
+      name: `Codeforces Round ${id} (Div. 2)`,
+      type: 'CF',
+      phase,
+      frozen: false,
+      durationSeconds: minutes * 60,
+      startTimeSeconds: seconds(start),
+      relativeTimeSeconds: 0,
+    })
+    const { platform, asked } = fakeCodeforces({
+      'contest.list': () =>
+        ok([
+          contest(2307, 'BEFORE', '2027-01-04T14:35:00Z'),
+          contest(2306, 'CODING', '2026-12-23T14:35:00Z', 180),
+          contest(2302, 'FINISHED', '2026-12-20T14:35:00Z'),
+          contest(2301, 'SYSTEM_TEST', '2026-12-22T14:35:00Z'),
+        ]),
+    })
+
+    const contests = await platform.fetchContests()
+
+    expect(asked[0]?.searchParams.get('gym')).toBe('false')
+    expect(contests).toEqual([
+      {
+        id: '2307',
+        title: 'Codeforces Round 2307 (Div. 2)',
+        startsAt: new Date('2027-01-04T14:35:00Z'),
+        endsAt: new Date('2027-01-04T16:35:00Z'),
+        url: 'https://codeforces.com/contests/2307',
+      },
+      {
+        id: '2306',
+        title: 'Codeforces Round 2306 (Div. 2)',
+        startsAt: new Date('2026-12-23T14:35:00Z'),
+        endsAt: new Date('2026-12-23T17:35:00Z'),
+        url: 'https://codeforces.com/contests/2306',
+      },
+    ])
+  })
+
   it('looks up problems in the problemset', async () => {
     const { platform } = fakeCodeforces({
       'problemset.problems': () =>

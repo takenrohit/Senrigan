@@ -26,6 +26,8 @@ export interface SyncSummary {
   failed: number
   solvesFound: number
   problemsCached: number
+  /** Upcoming and running contests saved, across platforms. */
+  contestsSaved: number
 }
 
 interface Job {
@@ -80,7 +82,13 @@ export async function runSync(
     log = () => {},
   }: SyncOptions = {},
 ): Promise<SyncSummary> {
-  const summary: SyncSummary = { synced: 0, failed: 0, solvesFound: 0, problemsCached: 0 }
+  const summary: SyncSummary = {
+    synced: 0,
+    failed: 0,
+    solvesFound: 0,
+    problemsCached: 0,
+    contestsSaved: 0,
+  }
 
   async function cache(platform: PlatformId, details: ProblemDetails[]) {
     const fetchedAt = now().toISOString()
@@ -180,6 +188,33 @@ export async function runSync(
         event: 'failed',
         platform: job.platform,
         failures,
+        error: error instanceof Error ? error.message : String(error),
+      })
+    }
+  }
+
+  // Contests first: one request per platform, and still saved if the handles take the whole run.
+  for (const platform of Object.values(platforms)) {
+    try {
+      const contests = await platform.fetchContests()
+      // Only after a successful read, so a failed one never wipes the platform's contests.
+      check(
+        await db.rpc('save_contests', {
+          source: platform.id,
+          upcoming: contests.map((contest) => ({
+            id: contest.id,
+            title: contest.title,
+            starts_at: contest.startsAt.toISOString(),
+            ends_at: contest.endsAt.toISOString(),
+            url: contest.url,
+          })),
+        }),
+      )
+      summary.contestsSaved += contests.length
+    } catch (error) {
+      log({
+        event: 'contests-failed',
+        platform: platform.id,
         error: error instanceof Error ? error.message : String(error),
       })
     }

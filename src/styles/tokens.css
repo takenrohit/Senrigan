@@ -21,6 +21,7 @@
   --accent-strong: oklch(0.86 0.13 163);
   --accent-soft: oklch(0.79 0.13 163 / 0.14);
   --accent-contrast: #06130d;
+  --warning: oklch(0.82 0.13 85);
   --danger: oklch(0.71 0.16 25);
 
   --heat-0: rgb(255 255 255 / 0.05);

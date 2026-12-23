@@ -7,6 +7,7 @@ import { CpContext, createCpStore, useCp } from '../../data/cp/cpStore.ts'
 import { useApp } from '../../data/store.ts'
 import { Button, LinkButton } from '../../ui/Button.tsx'
 import { Page } from '../../ui/Page.tsx'
+import { ContestsCard } from './ContestsCard.tsx'
 import { cpImport } from './cpImport.ts'
 import styles from './CpView.module.css'
 import { HandlesCard } from './HandlesCard.tsx'
@@ -14,7 +15,7 @@ import { ImportButton, ImportReview } from './ImportLists.tsx'
 import { NewList } from './NewList.tsx'
 import { ProblemList } from './ProblemList.tsx'
 
-const DESCRIPTION = 'Your problem lists. Tick problems off as you solve them.'
+const DESCRIPTION = 'Your problem lists and upcoming contests on LeetCode and Codeforces.'
 
 export function CpView() {
   const state = useAccount((store) => store.state)
@@ -44,6 +45,8 @@ export function CpView() {
             Sign in
           </LinkButton>
         </section>
+        {/* Contests are public, so they show signed out too. */}
+        {backend && <ContestsCard api={backend.cp} />}
       </Page>
     )
   }
@@ -65,12 +68,12 @@ function Tracker({ api }: { api: CpApi }) {
 
   return (
     <CpContext.Provider value={store}>
-      <TrackerPage />
+      <TrackerPage api={api} />
     </CpContext.Provider>
   )
 }
 
-function TrackerPage() {
+function TrackerPage({ api }: { api: CpApi }) {
   const status = useCp((state) => state.status)
   const lists = useCp((state) => state.lists)
   const [creating, setCreating] = useState(false)
@@ -108,6 +111,7 @@ function TrackerPage() {
       {ready && (
         <>
           <ImportReview />
+          <ContestsCard api={api} />
           <HandlesCard />
           {(creating || lists.length === 0) && (
             <NewList first={lists.length === 0} onDone={() => setCreating(false)} />

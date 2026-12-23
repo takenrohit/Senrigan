@@ -14,6 +14,8 @@ export interface FoundProblem extends ProblemRef {
   title: string
   /** Text of the row's columns that can split problems into lists or give them a topic, by header. */
   values: Record<string, string>
+  /** Text of the row's columns that can become remarks, by header. */
+  texts: Record<string, string>
   /** Set when the row marks the problem solved: with the date it gives, if any. */
   solved: { on: ISODate | null } | null
   /** From the sheet's difficulty column, if it has one. */
@@ -36,7 +38,9 @@ export interface ProblemWorkbook {
   ignored: string[]
   /** Headers that can split the problems into lists or give each one a topic, in sheet order. */
   columns: string[]
-  /** What the import suggests, from the headers. Null means one list, or the platform's tags. */
+  /** Headers of free-text columns, such as notes, that can become each problem's remarks. */
+  remarkColumns: string[]
+  /** What the import suggests, from the headers. Null means one list, the platform's tags, or no remarks. */
   suggested: ImportChoices
   /** Headers of the sheets' difficulty columns. */
   difficultyColumns: string[]
@@ -47,6 +51,8 @@ export interface ImportChoices {
   groupBy: string | null
   /** Header whose values become each problem's topic; null keeps the platform's tags. */
   topicFrom: string | null
+  /** Header whose text becomes each problem's remarks; null imports none. */
+  remarksFrom: string | null
 }
 
 export interface PlannedList {
@@ -54,9 +60,11 @@ export interface PlannedList {
   /** Set when the account already has a list with this name; new problems go at its end. */
   existingId: string | null
   /** Problems this import adds, in sheet order. */
-  items: (ProblemRef & { topic: string | null; difficulty: Difficulty | null })[]
+  items: (ProblemRef & { topic: string | null; difficulty: Difficulty | null; remarks: string })[]
   /** Problems from the sheet that are already in the existing list. */
   alreadyListed: number
+  /** Problems already in the list, with no remarks, that get the sheet's. */
+  remarksFor: (ProblemRef & { remarks: string })[]
 }
 
 export interface ImportPlan {
@@ -67,6 +75,8 @@ export interface ImportPlan {
 
 const MAX_TITLE = 120
 const MAX_TOPIC = 80
+/** The same limit as the `list_items.remarks` check in the database. */
+const MAX_REMARKS = 5000
 /** Copies a browser saves as "file (1).xlsx", and Excel's default sheet names. */
 const COPY_SUFFIX = /\s*\(\d+\)$/
 const DEFAULT_SHEET = /^sheet ?\d*$/i
@@ -205,6 +215,32 @@ function findChoiceColumns(
   })
 }
 
+/** Columns that track progress or identify the row; anything else in words can be a remark. */
+const NOT_REMARKS: Role[] = ['status', 'done', 'completed', 'due', 'date', 'index', 'progress']
+
+/**
+ * Columns of free text, such as notes or what to learn from a problem, with
+ * something written on at least one row. Short repeated labels are choices
+ * for lists and topics instead, unless the header says they're notes.
+ */
+function findRemarkColumns(
+  table: Table,
+  rows: DataRow[],
+  taken: Set<number>,
+): { index: number; header: string }[] {
+  return table.columns.flatMap((column, i) => {
+    const { role } = readHeader(column.header)
+    if (taken.has(i) || (role && NOT_REMARKS.includes(role))) return []
+    if (PLATFORM_HEADER.test(normalize(column.header))) return []
+    const cells = rows.map((row) => row.cells[i] ?? null)
+    if (!cells.some((cell) => cell?.kind === 'text')) return []
+    if (cells.some((cell) => cell !== null && cell.kind !== 'text' && cell.kind !== 'number')) {
+      return []
+    }
+    return [{ index: i, header: column.header }]
+  })
+}
+
 function difficultyIn(cell: Cell | null | undefined): Difficulty | null {
   return cell?.kind === 'text' ? (DIFFICULTIES[normalize(cell.value)] ?? null) : null
 }
@@ -224,7 +260,10 @@ function findDifficultyColumn(table: Table, rows: DataRow[], taken: Set<number>)
   return (candidates.find((candidate) => candidate.named) ?? candidates[0])?.index ?? null
 }
 
-function readSheet(name: string, table: Table): ProblemSheet & { choices: string[] } {
+function readSheet(
+  name: string,
+  table: Table,
+): ProblemSheet & { choices: string[]; remarkColumns: string[] } {
   const link = findLinkColumn(table)
   const nameColumn = findNameColumn(table, link)
   const statuses = findStatusColumns(table)
@@ -249,10 +288,17 @@ function readSheet(name: string, table: Table): ProblemSheet & { choices: string
   const choices = findChoiceColumns(table, linkedRows, taken)
   // Still offered as a choice too: someone may want a list per difficulty.
   const difficulty = findDifficultyColumn(table, linkedRows, taken)
+  const choiceIndexes = new Set(choices.map((choice) => choice.index))
+  const remarkColumns = findRemarkColumns(
+    table,
+    linkedRows,
+    new Set([...taken, ...(difficulty === null ? [] : [difficulty])]),
+  ).filter(({ index, header }) => !choiceIndexes.has(index) || readHeader(header).role === 'notes')
 
   return {
     name,
     choices: choices.map((choice) => choice.header),
+    remarkColumns: remarkColumns.map((column) => column.header),
     unlinked,
     difficultyColumn: difficulty === null ? null : (table.columns[difficulty]?.header ?? null),
     problems: linked.map(({ row, ref }) => ({
@@ -267,20 +313,28 @@ function readSheet(name: string, table: Table): ProblemSheet & { choices: string
           return text ? [[header, text]] : []
         }),
       ),
+      texts: Object.fromEntries(
+        remarkColumns.flatMap(({ index, header }) => {
+          const text = cellText(row.cells[index]).trim()
+          return text ? [[header, text]] : []
+        }),
+      ),
       solved: solvedOn(row, statuses),
       difficulty: difficulty === null ? null : difficultyIn(row.cells[difficulty]),
     })),
   }
 }
 
-function suggest(columns: string[]): ImportChoices {
+function suggest(columns: string[], remarkColumns: string[]): ImportChoices {
   const groupBy = columns.find((header) => GROUP_HEADER.test(normalize(header))) ?? null
   const rest = columns.filter((header) => header !== groupBy)
   const topicFrom =
     TOPIC_HEADERS.map((pattern) => rest.find((header) => pattern.test(normalize(header)))).find(
       (header) => header !== undefined,
     ) ?? null
-  return { groupBy, topicFrom }
+  // Only a column the sheet calls notes or remarks; other free text may not be the user's own words.
+  const remarksFrom = remarkColumns.find((header) => readHeader(header).role === 'notes') ?? null
+  return { groupBy, topicFrom, remarksFrom }
 }
 
 /** Finds the problems in every visible sheet that has problem links. */
@@ -288,6 +342,10 @@ export function findProblems(workbook: Workbook): ProblemWorkbook {
   const sheets: ProblemSheet[] = []
   const ignored: string[] = []
   const columns: string[] = []
+  const remarkColumns: string[] = []
+  const addTo = (seen: string[], header: string) => {
+    if (!seen.some((other) => normalize(other) === normalize(header))) seen.push(header)
+  }
 
   for (const sheet of workbook.sheets) {
     if (sheet.hidden) continue
@@ -297,11 +355,10 @@ export function findProblems(workbook: Workbook): ProblemWorkbook {
       ignored.push(sheet.name)
       continue
     }
-    const { choices, ...rest } = found
+    const { choices, remarkColumns: remarks, ...rest } = found
     sheets.push(rest)
-    for (const header of choices) {
-      if (!columns.some((seen) => normalize(seen) === normalize(header))) columns.push(header)
-    }
+    for (const header of choices) addTo(columns, header)
+    for (const header of remarks) addTo(remarkColumns, header)
   }
 
   const difficultyColumns = [
@@ -312,7 +369,8 @@ export function findProblems(workbook: Workbook): ProblemWorkbook {
     sheets,
     ignored,
     columns,
-    suggested: suggest(columns),
+    remarkColumns,
+    suggested: suggest(columns, remarkColumns),
     difficultyColumns,
   }
 }
@@ -335,11 +393,16 @@ function defaultListName(found: ProblemWorkbook, sheet: ProblemSheet): string {
     : sheet.name
 }
 
-function valueOf(problem: FoundProblem, header: string | null): string | null {
+/** The text under `header` in one of a problem's records, matching headers loosely. */
+function lookUp(record: Record<string, string>, header: string | null): string | null {
   if (!header) return null
-  const key = Object.keys(problem.values).find((name) => normalize(name) === normalize(header))
-  return key ? (problem.values[key] ?? null) : null
+  const key = Object.keys(record).find((name) => normalize(name) === normalize(header))
+  return key ? (record[key] ?? null) : null
 }
+
+const valueOf = (problem: FoundProblem, header: string | null) => lookUp(problem.values, header)
+const remarksOf = (problem: FoundProblem, header: string | null) =>
+  lookUp(problem.texts, header)?.slice(0, MAX_REMARKS).trim() ?? ''
 
 /** Local noon on the date, so the day survives any time zone. */
 function solvedAtOf(on: ISODate | null, now: Date): string {
@@ -357,7 +420,8 @@ export interface ExistingCp {
 /**
  * What importing would add to the account: lists named after the chosen
  * column, with the problems the account doesn't have in them yet, and the
- * solves it hasn't recorded. Nothing already there changes.
+ * solves it hasn't recorded. A problem already listed only gets the sheet's
+ * remarks, and only if it has none.
  */
 export function planImport(
   found: ProblemWorkbook,
@@ -367,8 +431,8 @@ export function planImport(
 ): ImportPlan {
   interface Building {
     list: PlannedList
-    /** Problems the account's list already has. */
-    listed: Set<string>
+    /** Problems the account's list already has, by key. */
+    listed: Map<string, ListItem>
     /** Problems this import has handled for the list, added or already there. */
     handled: Set<string>
   }
@@ -384,9 +448,17 @@ export function planImport(
       if (!building) {
         const match = existing.lists.find((candidate) => normalize(candidate.title) === name)
         building = {
-          list: { title, existingId: match?.id ?? null, items: [], alreadyListed: 0 },
-          listed: new Set(
-            match ? existing.items.filter((item) => item.listId === match.id).map(problemKey) : [],
+          list: {
+            title,
+            existingId: match?.id ?? null,
+            items: [],
+            alreadyListed: 0,
+            remarksFor: [],
+          },
+          listed: new Map(
+            existing.items
+              .filter((item) => item.listId === match?.id)
+              .map((item) => [problemKey(item), item]),
           ),
           handled: new Set(),
         }
@@ -396,8 +468,13 @@ export function planImport(
       // A problem listed twice under the same name goes in once.
       if (building.handled.has(key)) continue
       building.handled.add(key)
-      if (building.listed.has(key)) {
+      const remarks = remarksOf(problem, choices.remarksFrom)
+      const listed = building.listed.get(key)
+      if (listed) {
         building.list.alreadyListed++
+        if (remarks && !listed.remarks) {
+          building.list.remarksFor.push({ platform: problem.platform, slug: problem.slug, remarks })
+        }
         continue
       }
       const topic = valueOf(problem, choices.topicFrom)?.slice(0, MAX_TOPIC).trim() || null
@@ -406,6 +483,7 @@ export function planImport(
         slug: problem.slug,
         topic,
         difficulty: problem.difficulty,
+        remarks,
       })
     }
   }

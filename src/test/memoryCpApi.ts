@@ -91,6 +91,10 @@ export function memoryCpApi(
       call(() => {
         data.items = data.items.map((item) => (item.id === id ? { ...item, topic } : item))
       }),
+    setRemarks: (id, remarks) =>
+      call(() => {
+        data.items = data.items.map((item) => (item.id === id ? { ...item, remarks } : item))
+      }),
     reorderItems: (listId, ids) =>
       call(() => {
         data.items = data.items.map((item) =>
@@ -116,7 +120,7 @@ export function memoryCpApi(
     // Mirrors the import_cp_lists database function.
     importLists: (lists, solves) =>
       call(() => {
-        const result = { listsCreated: 0, itemsAdded: 0, solvesAdded: 0 }
+        const result = { listsCreated: 0, itemsAdded: 0, remarksAdded: 0, solvesAdded: 0 }
         for (const { title, items } of lists) {
           let list = data.lists.find((l) => l.title.toLowerCase() === title.toLowerCase())
           if (!list) {
@@ -127,7 +131,15 @@ export function memoryCpApi(
           const listId = list.id
           let position = data.items.filter((item) => item.listId === listId).length
           for (const item of items) {
-            if (data.items.some((other) => other.listId === listId && same(item)(other))) continue
+            const listed = data.items.find((other) => other.listId === listId && same(item)(other))
+            if (listed) {
+              // Remarks fill in only where there are none.
+              if (!listed.remarks && item.remarks.trim()) {
+                listed.remarks = item.remarks.trim()
+                result.remarksAdded++
+              }
+              continue
+            }
             data.items.push({ ...item, id: createId(), listId, position: position++ })
             result.itemsAdded++
           }

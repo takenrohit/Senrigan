@@ -100,6 +100,7 @@ function Review({ found, choices }: { found: ProblemWorkbook; choices: ImportCho
   const [error, setError] = useState<string | null>(null)
   const groupId = useId()
   const topicId = useId()
+  const remarksId = useId()
 
   const plan = useMemo(
     () => planImport(found, choices, { lists, items, solves }),
@@ -109,6 +110,12 @@ function Review({ found, choices }: { found: ProblemWorkbook; choices: ImportCho
   const newLists = adding.filter((list) => !list.existingId)
   const added = adding.reduce((sum, list) => sum + list.items.length, 0)
   const alreadyListed = plan.lists.reduce((sum, list) => sum + list.alreadyListed, 0)
+  const remarksFilled = plan.lists.reduce((sum, list) => sum + list.remarksFor.length, 0)
+  const withRemarks = adding.reduce(
+    (sum, list) => sum + list.items.filter((item) => item.remarks).length,
+    0,
+  )
+  const nothingToDo = added === 0 && plan.solves.length === 0 && remarksFilled === 0
   const unlinked = found.sheets.flatMap((sheet) => sheet.unlinked)
   const platforms = [
     ...new Set(
@@ -175,6 +182,24 @@ function Review({ found, choices }: { found: ProblemWorkbook; choices: ImportCho
             <option value={ONE_LIST}>The platform’s own tags</option>
           </select>
         </div>
+        {found.remarkColumns.length > 0 && (
+          <div className={styles.choice}>
+            <label htmlFor={remarksId}>Remarks from</label>
+            <select
+              id={remarksId}
+              className={styles.select}
+              value={choices.remarksFrom ?? ONE_LIST}
+              onChange={(event) => choose({ remarksFrom: event.target.value || null })}
+            >
+              {found.remarkColumns.map((header) => (
+                <option key={header} value={header}>
+                  {header}
+                </option>
+              ))}
+              <option value={ONE_LIST}>No remarks</option>
+            </select>
+          </div>
+        )}
       </div>
 
       {adding.length > 0 && (
@@ -208,6 +233,18 @@ function Review({ found, choices }: { found: ProblemWorkbook; choices: ImportCho
         {plan.solves.length > 0 && (
           <li>Ticks off {plural(plan.solves.length, 'problem')} the file marks solved.</li>
         )}
+        {withRemarks > 0 && choices.remarksFrom && (
+          <li>
+            {plural(withRemarks, 'new problem')} {withRemarks === 1 ? 'gets' : 'get'} remarks from “
+            {choices.remarksFrom}”.
+          </li>
+        )}
+        {remarksFilled > 0 && (
+          <li>
+            Adds remarks to {plural(remarksFilled, 'problem')} already in your lists that{' '}
+            {remarksFilled === 1 ? 'has' : 'have'} none. Remarks you’ve written stay as they are.
+          </li>
+        )}
         {alreadyListed > 0 && (
           <li>
             {plural(alreadyListed, 'problem')}{' '}
@@ -238,18 +275,16 @@ function Review({ found, choices }: { found: ProblemWorkbook; choices: ImportCho
       )}
 
       <div className={styles.actions}>
-        <Button
-          variant="primary"
-          disabled={busy || (added === 0 && plan.solves.length === 0)}
-          onClick={() => void submit()}
-        >
+        <Button variant="primary" disabled={busy || nothingToDo} onClick={() => void submit()}>
           {busy
             ? 'Importing…'
             : added > 0
               ? `Import ${plural(added, 'problem')}`
               : plan.solves.length > 0
                 ? `Tick off ${plural(plan.solves.length, 'problem')}`
-                : 'Nothing new to import'}
+                : remarksFilled > 0
+                  ? `Add remarks to ${plural(remarksFilled, 'problem')}`
+                  : 'Nothing new to import'}
         </Button>
         <Button variant="ghost" onClick={reset} disabled={busy}>
           Cancel

@@ -1,14 +1,17 @@
 .row {
   position: relative;
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration) var(--ease-out);
+}
+
+.line {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 36px;
   padding: 5px 4px 5px 0;
-  border-radius: var(--radius-sm);
-  transition:
-    background-color var(--duration-fast) var(--ease-out),
-    box-shadow var(--duration) var(--ease-out);
 }
 
 .row:hover,
@@ -17,6 +20,7 @@
 }
 
 .handle,
+.notes,
 .delete {
   display: grid;
   flex-shrink: 0;
@@ -40,15 +44,34 @@
   touch-action: none;
 }
 
+.notes,
 .delete {
   width: 26px;
   height: 26px;
   border-radius: 5px;
 }
 
+.notes:hover {
+  background: var(--surface-active);
+  color: var(--text);
+}
+
+/* A problem with remarks always shows that it has them. */
+.notes[data-has] {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.notes[aria-expanded='true'] {
+  background: var(--surface-active);
+  opacity: 1;
+}
+
 .row:hover .handle,
+.row:hover .notes,
 .row:hover .delete,
 .handle:focus-visible,
+.notes:focus-visible,
 .delete:focus-visible,
 .row[data-dragging] .handle {
   opacity: 1;
@@ -61,6 +84,7 @@
 
 @media (hover: none) {
   .handle,
+  .notes,
   .delete,
   .topic[data-empty] {
     opacity: 0.6;
@@ -170,6 +194,80 @@
   letter-spacing: 0.02em;
   text-align: center;
   text-decoration: none;
+}
+
+/* Lines up under the title: the handle, the checkbox and their gaps come first. */
+.preview,
+.remarks {
+  margin-left: 56px;
+}
+
+.preview {
+  display: block;
+  max-width: calc(100% - 64px);
+  margin-top: -6px;
+  margin-bottom: 4px;
+  padding: 0 0 2px;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+
+.preview:hover {
+  color: var(--text-muted);
+}
+
+.remarks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-right: 4px;
+  padding-bottom: 8px;
+  animation: reveal var(--duration) var(--ease-out);
+}
+
+.remarksInput {
+  width: 100%;
+  min-height: 4.5lh;
+  max-height: 18lh;
+  padding: 6px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  field-sizing: content;
+  transition: border-color var(--duration-fast) var(--ease-out);
+}
+
+.remarksInput:focus-visible {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.remarksInput::placeholder {
+  color: var(--text-faint);
+}
+
+.remarksHint {
+  color: var(--text-faint);
+  font-size: 11px;
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .row[data-dragging] {

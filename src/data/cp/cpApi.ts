@@ -22,6 +22,8 @@ export interface ListItem extends ProblemRef {
   topic: string | null
   /** From an imported sheet. Shown only when the platform gives none. */
   difficulty: Difficulty | null
+  /** The user's notes on the problem, typed on the CP page or imported. Empty when there are none. */
+  remarks: string
   position: number
 }
 
@@ -83,6 +85,7 @@ export interface CpApi {
   deleteList(id: string): Promise<void>
   addItem(item: Omit<ListItem, 'id'>): Promise<ListItem>
   setTopic(id: string, topic: string | null): Promise<void>
+  setRemarks(id: string, remarks: string): Promise<void>
   /** Gives each item its index in `ids` as its position, in one transaction. */
   reorderItems(listId: string, ids: string[]): Promise<void>
   deleteItem(id: string): Promise<void>
@@ -90,19 +93,26 @@ export interface CpApi {
   removeSolve(ref: ProblemRef): Promise<void>
   /**
    * Adds lists, problems and solves in one transaction. A list named like an
-   * existing one (ignoring case) gets the new problems at its end.
+   * existing one (ignoring case) gets the new problems at its end. A problem
+   * already in the list gets the sent remarks only if it has none.
    */
   importLists(lists: ImportedList[], solves: Omit<Solve, 'source'>[]): Promise<ImportResult>
 }
 
 export interface ImportedList {
   title: string
-  items: (ProblemRef & { topic: string | null; difficulty: Difficulty | null })[]
+  items: (ProblemRef & {
+    topic: string | null
+    difficulty: Difficulty | null
+    remarks: string
+  })[]
 }
 
 export interface ImportResult {
   listsCreated: number
   itemsAdded: number
+  /** Problems already in a list that got remarks from the import. */
+  remarksAdded: number
   solvesAdded: number
 }
 
@@ -161,6 +171,7 @@ interface ItemRow {
   slug: string
   topic_override: string | null
   difficulty: string | null
+  remarks: string | null
   position: number
 }
 
@@ -171,11 +182,12 @@ const toItem = (row: ItemRow): ListItem => ({
   slug: row.slug,
   topic: row.topic_override,
   difficulty: isDifficulty(row.difficulty) ? row.difficulty : null,
+  remarks: row.remarks ?? '',
   position: row.position,
 })
 
 const HANDLE_COLUMNS = 'platform, handle, verified_at'
-const ITEM_COLUMNS = 'id, list_id, platform, slug, topic_override, difficulty, position'
+const ITEM_COLUMNS = 'id, list_id, platform, slug, topic_override, difficulty, remarks, position'
 
 export function amplifyCpApi(client: BackendClient): CpApi {
   return {
@@ -332,7 +344,7 @@ export function amplifyCpApi(client: BackendClient): CpApi {
       check(await client.from('lists').delete().eq('id', id))
     },
 
-    async addItem({ listId, platform, slug, topic, difficulty, position }) {
+    async addItem({ listId, platform, slug, topic, difficulty, remarks, position }) {
       return toItem(
         unwrap(
           await client
@@ -343,6 +355,7 @@ export function amplifyCpApi(client: BackendClient): CpApi {
               slug,
               topic_override: topic,
               difficulty,
+              remarks,
               position,
             })
             .select(ITEM_COLUMNS)
@@ -353,6 +366,10 @@ export function amplifyCpApi(client: BackendClient): CpApi {
 
     async setTopic(id, topic) {
       check(await client.from('list_items').update({ topic_override: topic }).eq('id', id))
+    },
+
+    async setRemarks(id, remarks) {
+      check(await client.from('list_items').update({ remarks }).eq('id', id))
     },
 
     async reorderItems(listId, ids) {
@@ -372,15 +389,21 @@ export function amplifyCpApi(client: BackendClient): CpApi {
     },
 
     async importLists(lists, solves) {
-      const result = unwrap<{ lists_created: number; items_added: number; solves_added: number }>(
+      const result = unwrap<{
+        lists_created: number
+        items_added: number
+        remarks_added: number
+        solves_added: number
+      }>(
         await client.rpc('import_cp_lists', {
           new_lists: lists.map(({ title, items }) => ({
             title,
-            items: items.map(({ platform, slug, topic, difficulty }) => ({
+            items: items.map(({ platform, slug, topic, difficulty, remarks }) => ({
               platform,
               slug,
               topic,
               difficulty,
+              remarks,
             })),
           })),
           new_solves: solves.map(({ platform, slug, solvedAt }) => ({
@@ -393,6 +416,7 @@ export function amplifyCpApi(client: BackendClient): CpApi {
       return {
         listsCreated: result.lists_created,
         itemsAdded: result.items_added,
+        remarksAdded: result.remarks_added,
         solvesAdded: result.solves_added,
       }
     },

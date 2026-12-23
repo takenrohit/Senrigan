@@ -157,7 +157,34 @@ describe('findProblems', () => {
     const found = read(tracker)
     // Platform is the same on every linked row, and Notes are notes.
     expect(found.columns).toEqual(['Topic', 'Subtopic', 'Difficulty', 'Pattern'])
-    expect(found.suggested).toEqual({ groupBy: 'Topic', topicFrom: 'Subtopic' })
+    expect(found.suggested).toEqual({
+      groupBy: 'Topic',
+      topicFrom: 'Subtopic',
+      remarksFrom: 'Notes',
+    })
+  })
+
+  it('offers free-text columns for remarks, and suggests only one the sheet calls notes', () => {
+    const found = read(tracker)
+    expect(found.remarkColumns).toEqual(['Notes'])
+    expect(found.sheets[0]?.problems.find((p) => p.slug === 'two-sum')?.texts).toEqual({
+      Notes: 'Redo it',
+    })
+
+    const described = buildWorkbook([
+      {
+        name: 'Sheet1',
+        rows: [
+          ['Problem', 'What to learn', 'Link'],
+          ['Two Sum', 'Return indices of two values summing to target', lc('two-sum')],
+          ['LRU Cache', 'Hash map plus a doubly linked list', lc('lru-cache')],
+        ],
+      },
+    ])
+    const offered = read(described)
+    expect(offered.remarkColumns).toEqual(['What to learn'])
+    // It might be the sheet author's words rather than the user's, so it's offered, not chosen.
+    expect(offered.suggested.remarksFrom).toBeNull()
   })
 
   it('reads each problem’s difficulty from the difficulty column', () => {
@@ -220,7 +247,7 @@ describe('findProblems', () => {
       expect.objectContaining({ slug: 'two-sum', title: 'Two Sum', solved: { on: null } }),
       expect.objectContaining({ slug: 'course-schedule', solved: null }),
     ])
-    expect(found.suggested).toEqual({ groupBy: null, topicFrom: null })
+    expect(found.suggested).toEqual({ groupBy: null, topicFrom: null, remarksFrom: null })
   })
 
   it('finds nothing in a workbook without problem links', () => {
@@ -243,7 +270,12 @@ describe('planImport', () => {
   const now = new Date('2026-12-20T09:00:00Z')
 
   it('makes a list for each topic, in sheet order, with each problem’s subtopic and difficulty', () => {
-    const plan = planImport(read(tracker), { groupBy: 'Topic', topicFrom: 'Subtopic' }, empty, now)
+    const plan = planImport(
+      read(tracker),
+      { groupBy: 'Topic', topicFrom: 'Subtopic', remarksFrom: null },
+      empty,
+      now,
+    )
 
     expect(plan.lists.map((list) => [list.title, list.items.map((item) => item.slug)])).toEqual([
       ['01. Basics', ['relative-sort-array']],
@@ -256,11 +288,17 @@ describe('planImport', () => {
       slug: '4-A',
       topic: 'Prefix sums',
       difficulty: 'Easy',
+      remarks: '',
     })
   })
 
   it('puts everything in one list named after the file, once per problem', () => {
-    const plan = planImport(read(tracker), { groupBy: null, topicFrom: null }, empty, now)
+    const plan = planImport(
+      read(tracker),
+      { groupBy: null, topicFrom: null, remarksFrom: null },
+      empty,
+      now,
+    )
 
     expect(plan.lists).toHaveLength(1)
     expect(plan.lists[0]?.title).toBe('DSA Master Tracker')
@@ -275,7 +313,12 @@ describe('planImport', () => {
   })
 
   it('ticks off solved problems, on the day the sheet gives', () => {
-    const plan = planImport(read(tracker), { groupBy: 'Topic', topicFrom: null }, empty, now)
+    const plan = planImport(
+      read(tracker),
+      { groupBy: 'Topic', topicFrom: null, remarksFrom: null },
+      empty,
+      now,
+    )
 
     expect(plan.solves).toEqual([
       {
@@ -296,6 +339,7 @@ describe('planImport', () => {
       slug: 'two-sum',
       topic: null,
       difficulty: null,
+      remarks: '',
       position: 0,
     }
     const solved: Solve = {
@@ -306,7 +350,7 @@ describe('planImport', () => {
     }
     const plan = planImport(
       read(tracker),
-      { groupBy: 'Topic', topicFrom: null },
+      { groupBy: 'Topic', topicFrom: null, remarksFrom: null },
       { lists: [arrays], items: [listed], solves: { 'leetcode:maximum-subarray': solved } },
       now,
     )
@@ -315,6 +359,46 @@ describe('planImport', () => {
     expect(toArrays?.items.map((item) => item.slug)).toEqual(['maximum-subarray', '4-A'])
     expect(toArrays?.alreadyListed).toBe(1)
     expect(plan.solves.map((solve) => solve.slug)).toEqual(['relative-sort-array'])
+  })
+
+  it('gives new problems the chosen column’s remarks', () => {
+    const plan = planImport(
+      read(tracker),
+      { groupBy: 'Topic', topicFrom: null, remarksFrom: 'Notes' },
+      empty,
+      now,
+    )
+    const items = plan.lists.flatMap((list) => list.items)
+    expect(items.find((item) => item.slug === 'two-sum')?.remarks).toBe('Redo it')
+    expect(items.filter((item) => item.remarks === '')).toHaveLength(items.length - 1)
+  })
+
+  it('adds remarks to a listed problem only if it has none', () => {
+    const arrays: CpList = { id: 'arrays', title: '02. Arrays', position: 0 }
+    const twoSum = (remarks: string): ListItem => ({
+      id: 'i1',
+      listId: 'arrays',
+      platform: 'leetcode',
+      slug: 'two-sum',
+      topic: null,
+      difficulty: null,
+      remarks,
+      position: 0,
+    })
+    const choices = { groupBy: 'Topic', topicFrom: null, remarksFrom: 'Notes' }
+    const toArrays = (remarks: string) =>
+      planImport(
+        read(tracker),
+        choices,
+        { lists: [arrays], items: [twoSum(remarks)], solves: {} },
+        now,
+      ).lists.find((list) => list.existingId === 'arrays')
+
+    expect(toArrays('')?.remarksFor).toEqual([
+      { platform: 'leetcode', slug: 'two-sum', remarks: 'Redo it' },
+    ])
+    expect(toArrays('My own notes')?.remarksFor).toEqual([])
+    expect(toArrays('')?.items.map((item) => item.slug)).not.toContain('two-sum')
   })
 })
 

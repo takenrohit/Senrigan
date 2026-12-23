@@ -31,6 +31,7 @@ const seed: Partial<CpData> = {
       slug: '1950-A',
       topic: null,
       difficulty: null,
+      remarks: '',
       position: 1,
     },
     {
@@ -40,6 +41,7 @@ const seed: Partial<CpData> = {
       slug: 'two-sum',
       topic: null,
       difficulty: null,
+      remarks: '',
       position: 0,
     },
   ],
@@ -195,15 +197,31 @@ describe('cp store', () => {
           title: 'graphs',
           existingId: 'graphs',
           alreadyListed: 1,
+          remarksFor: [],
           items: [
-            { platform: 'leetcode', slug: 'course-schedule', topic: 'BFS', difficulty: null },
+            {
+              platform: 'leetcode',
+              slug: 'course-schedule',
+              topic: 'BFS',
+              difficulty: null,
+              remarks: '',
+            },
           ],
         },
         {
           title: 'Dynamic programming',
           existingId: null,
           alreadyListed: 0,
-          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null, difficulty: null }],
+          remarksFor: [],
+          items: [
+            {
+              platform: 'leetcode',
+              slug: 'climbing-stairs',
+              topic: null,
+              difficulty: null,
+              remarks: '',
+            },
+          ],
         },
       ],
       solves: [{ platform: 'leetcode', slug: 'climbing-stairs', solvedAt: '2026-12-01T12:00:00Z' }],
@@ -233,7 +251,16 @@ describe('cp store', () => {
           title: 'New',
           existingId: null,
           alreadyListed: 0,
-          items: [{ platform: 'leetcode', slug: 'climbing-stairs', topic: null, difficulty: null }],
+          remarksFor: [],
+          items: [
+            {
+              platform: 'leetcode',
+              slug: 'climbing-stairs',
+              topic: null,
+              difficulty: null,
+              remarks: '',
+            },
+          ],
         },
       ],
       solves: [],
@@ -253,6 +280,55 @@ describe('cp store', () => {
     expect(difficultyOf(state(), item('b'))).toBeNull()
   })
 
+  it('saves a problem’s remarks, trimmed', async () => {
+    const { api, state } = await setUp()
+
+    state().setRemarks('a', '  Use a hash map.\nOff-by-one on the second pass.  ')
+
+    expect(state().items.find((item) => item.id === 'a')?.remarks).toBe(
+      'Use a hash map.\nOff-by-one on the second pass.',
+    )
+    await vi.waitFor(() =>
+      expect(api.data.items.find((item) => item.id === 'a')?.remarks).toBe(
+        'Use a hash map.\nOff-by-one on the second pass.',
+      ),
+    )
+  })
+
+  it('puts the remarks back when they couldn’t be saved', async () => {
+    const { api, notify, state } = await setUp()
+    api.fail()
+
+    state().setRemarks('a', 'Lost')
+
+    await vi.waitFor(() => expect(state().items.find((item) => item.id === 'a')?.remarks).toBe(''))
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ tone: 'error' }))
+  })
+
+  it('imports remarks for listed problems that have none', async () => {
+    const { api, notify, state } = await setUp()
+
+    const error = await state().importPlan({
+      lists: [
+        {
+          title: 'Graphs',
+          existingId: 'graphs',
+          alreadyListed: 1,
+          items: [],
+          remarksFor: [{ platform: 'leetcode', slug: 'two-sum', remarks: 'From the sheet' }],
+        },
+      ],
+      solves: [],
+    })
+
+    expect(error).toBeNull()
+    expect(state().items.find((item) => item.id === 'a')?.remarks).toBe('From the sheet')
+    expect(api.data.items).toHaveLength(2)
+    expect(notify).toHaveBeenLastCalledWith({
+      message: 'Added remarks to 1 problem you already had.',
+    })
+  })
+
   it('uses the problem’s first tag as its topic until the user sets one', async () => {
     const { state } = await setUp()
     const item = () => state().items.find((candidate) => candidate.id === 'a')!
@@ -267,13 +343,20 @@ describe('cp store', () => {
 
 describe('describeImport', () => {
   it.each([
-    [{ listsCreated: 17, itemsAdded: 241, solvesAdded: 0 }, 'Added 241 problems in 17 new lists.'],
     [
-      { listsCreated: 0, itemsAdded: 3, solvesAdded: 2 },
+      { listsCreated: 17, itemsAdded: 241, remarksAdded: 0, solvesAdded: 0 },
+      'Added 241 problems in 17 new lists.',
+    ],
+    [
+      { listsCreated: 0, itemsAdded: 3, remarksAdded: 0, solvesAdded: 2 },
       'Added 3 problems, and ticked off 2 problems.',
     ],
-    [{ listsCreated: 0, itemsAdded: 0, solvesAdded: 1 }, 'Ticked off 1 problem.'],
-    [{ listsCreated: 0, itemsAdded: 0, solvesAdded: 0 }, 'Nothing new to add.'],
+    [{ listsCreated: 0, itemsAdded: 0, remarksAdded: 0, solvesAdded: 1 }, 'Ticked off 1 problem.'],
+    [
+      { listsCreated: 1, itemsAdded: 4, remarksAdded: 2, solvesAdded: 1 },
+      'Added 4 problems in 1 new list, added remarks to 2 problems you already had, and ticked off 1 problem.',
+    ],
+    [{ listsCreated: 0, itemsAdded: 0, remarksAdded: 0, solvesAdded: 0 }, 'Nothing new to add.'],
   ])('%j', (result, message) => {
     expect(describeImport(result)).toBe(message)
   })

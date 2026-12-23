@@ -32,6 +32,7 @@ const graphs: Partial<CpData> = {
       slug: 'two-sum',
       topic: null,
       difficulty: null,
+      remarks: '',
       position: 0,
     },
     {
@@ -41,6 +42,7 @@ const graphs: Partial<CpData> = {
       slug: 'course-schedule',
       topic: null,
       difficulty: null,
+      remarks: '',
       position: 1,
     },
   ],
@@ -260,6 +262,54 @@ describe('CpView', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Paste a link to a LeetCode/)
   })
 
+  describe('remarks', () => {
+    const row = (name: string) => screen.getByRole('link', { name }).closest('li')!
+    const remarksOf = (api: { data: CpData }, id: string) =>
+      api.data.items.find((item) => item.id === id)?.remarks
+
+    it('adds remarks to a problem, saved when you click away', async () => {
+      const { api, user } = await renderCp()
+
+      await user.click(screen.getByRole('button', { name: 'Add remarks to “Two Sum”' }))
+      const box = screen.getByRole('textbox', { name: 'Remarks on “Two Sum”' })
+      expect(box).toHaveFocus()
+      await user.type(box, 'Map each value to its index.{Enter}Watch for duplicates.')
+      await user.click(document.body)
+
+      await vi.waitFor(() =>
+        expect(remarksOf(api, 'a')).toBe('Map each value to its index.\nWatch for duplicates.'),
+      )
+      // Closed, the row shows the first line and the button says the problem has remarks.
+      await user.click(screen.getByRole('button', { name: 'Remarks on “Two Sum”' }))
+      expect(
+        screen.queryByRole('textbox', { name: 'Remarks on “Two Sum”' }),
+      ).not.toBeInTheDocument()
+      expect(row('Two Sum')).toHaveTextContent('Map each value to its index.')
+      expect(row('Two Sum')).not.toHaveTextContent('Watch for duplicates.')
+    })
+
+    it('closes without saving on Escape', async () => {
+      const seeded = {
+        ...graphs,
+        items: graphs.items!.map((item) =>
+          item.id === 'a' ? { ...item, remarks: 'Hash map' } : item,
+        ),
+      }
+      const { api, user } = await renderCp(seeded)
+      expect(row('Two Sum')).toHaveTextContent('Hash map')
+
+      await user.click(screen.getByRole('button', { name: 'Remarks on “Two Sum”' }))
+      await user.type(screen.getByRole('textbox', { name: 'Remarks on “Two Sum”' }), ', then sort')
+      await user.keyboard('{Escape}')
+
+      expect(
+        screen.queryByRole('textbox', { name: 'Remarks on “Two Sum”' }),
+      ).not.toBeInTheDocument()
+      expect(remarksOf(api, 'a')).toBe('Hash map')
+      expect(row('Two Sum')).not.toHaveTextContent('then sort')
+    })
+  })
+
   it('saves a handle', async () => {
     const { api, user } = await renderCp()
 
@@ -394,6 +444,43 @@ describe('CpView', () => {
       expect(app.getState().toasts.at(-1)?.message).toBe(
         'Added 3 problems in 1 new list, and ticked off 1 problem.',
       )
+    })
+
+    it('imports remarks from the notes column, without replacing any', async () => {
+      const { api, user } = await renderCp()
+      const withNotes = buildWorkbook([
+        {
+          name: 'Sheet1',
+          rows: [
+            ['Topic', 'Problem', 'Link', 'Notes'],
+            ['Graphs', 'Course Schedule', lc('course-schedule'), 'Topological sort'],
+            [
+              'Graphs',
+              'Number of Islands',
+              lc('number-of-islands'),
+              'Flood fill from each land cell',
+            ],
+            ['Arrays', 'Two Sum', lc('two-sum'), null],
+          ],
+        },
+      ])
+      await openFile('graphs.xlsx', withNotes)
+
+      expect(screen.getByLabelText('Remarks from')).toHaveValue('Notes')
+      expect(review()).toHaveTextContent('1 new problem gets remarks from “Notes”.')
+      expect(review()).toHaveTextContent(
+        'Adds remarks to 1 problem already in your lists that has none.',
+      )
+      await user.click(screen.getByRole('button', { name: 'Import 2 problems' }))
+
+      await screen.findByRole('region', { name: 'Arrays' })
+      const remarks = Object.fromEntries(
+        api.data.items.map((item) => [`${item.listId}:${item.slug}`, item.remarks]),
+      )
+      expect(remarks).toMatchObject({
+        'graphs:course-schedule': 'Topological sort',
+        'graphs:number-of-islands': 'Flood fill from each land cell',
+      })
     })
 
     it('can put everything in one list instead', async () => {

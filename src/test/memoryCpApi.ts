@@ -1,4 +1,4 @@
-import type { CpApi, CpData, Problem } from '../data/cp/cpApi.ts'
+import type { Contest, CpApi, CpData, Problem } from '../data/cp/cpApi.ts'
 import { problemKey, type ProblemRef } from '../data/cp/problems.ts'
 
 export interface MemoryCpApi extends CpApi {
@@ -9,7 +9,11 @@ export interface MemoryCpApi extends CpApi {
 }
 
 /** A CP backend held in memory, for tests. */
-export function memoryCpApi(seed: Partial<CpData> = {}, cache: Problem[] = []): MemoryCpApi {
+export function memoryCpApi(
+  seed: Partial<CpData> = {},
+  cache: Problem[] = [],
+  contests: Contest[] = [],
+): MemoryCpApi {
   const data: CpData = {
     handles: [],
     lists: [],
@@ -37,6 +41,12 @@ export function memoryCpApi(seed: Partial<CpData> = {}, cache: Problem[] = []): 
 
     load: () => call(() => structuredClone(data)),
     problems: (refs) => call(() => cache.filter((problem) => refs.some(same(problem)))),
+    contests: () =>
+      call(() =>
+        contests
+          .filter((contest) => Date.parse(contest.endsAt) > Date.now())
+          .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt)),
+      ),
 
     addHandle: (platform, handle) =>
       call(() => {

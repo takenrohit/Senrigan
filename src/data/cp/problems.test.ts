@@ -19,8 +19,6 @@ describe('parseProblemLink', () => {
     ['https://codeforces.com/problemset/problem/1950/a', 'codeforces', '1950-A'],
     ['https://codeforces.com/contest/1950/problem/B1', 'codeforces', '1950-B1'],
     ['https://m1.codeforces.com/contest/4/problem/A', 'codeforces', '4-A'],
-    ['https://www.codechef.com/problems/flow001', 'codechef', 'FLOW001'],
-    ['https://www.codechef.com/START100A/problems/WATERCOOLER1', 'codechef', 'WATERCOOLER1'],
   ])('%s', (link, platform, slug) => {
     expect(parseProblemLink(link)).toEqual({ platform, slug })
   })
@@ -35,6 +33,8 @@ describe('parseProblemLink', () => {
     'https://codeforces.com/problemset/problem/abc/A',
     'https://example.com/problems/two-sum/',
     'https://leetcode.com.evil.example/problems/two-sum/',
+    // CodeChef isn't supported.
+    'https://www.codechef.com/problems/FLOW001',
   ])('ignores %j', (text) => {
     expect(parseProblemLink(text)).toBeNull()
   })
@@ -48,17 +48,11 @@ describe('links back to the platforms', () => {
     expect(problemUrl({ platform: 'codeforces', slug: '1950-B1' })).toBe(
       'https://codeforces.com/problemset/problem/1950/B1',
     )
-    expect(problemUrl({ platform: 'codechef', slug: 'FLOW001' })).toBe(
-      'https://www.codechef.com/problems/FLOW001',
-    )
   })
 
   it('builds profile addresses', () => {
     expect(profileUrl('leetcode', 'rohit_k')).toBe('https://leetcode.com/u/rohit_k/')
     expect(profileUrl('codeforces', 'tourist')).toBe('https://codeforces.com/profile/tourist')
-    expect(profileUrl('codechef', 'gennady.korotkevich')).toBe(
-      'https://www.codechef.com/users/gennady.korotkevich',
-    )
   })
 })
 
@@ -68,6 +62,5 @@ describe('fallbackTitle', () => {
       'Longest Common Subsequence',
     )
     expect(fallbackTitle({ platform: 'codeforces', slug: '1950-A' })).toBe('1950A')
-    expect(fallbackTitle({ platform: 'codechef', slug: 'FLOW001' })).toBe('FLOW001')
   })
 })

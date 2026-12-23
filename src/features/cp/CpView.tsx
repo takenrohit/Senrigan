@@ -37,8 +37,8 @@ export function CpView() {
       <Page title="CP" description={DESCRIPTION}>
         <section className={styles.signIn}>
           <p className={styles.note}>
-            Sign in to build problem lists and keep your LeetCode, Codeforces and CodeChef progress
-            in one place.
+            Sign in to build problem lists and keep your LeetCode and Codeforces progress in one
+            place.
           </p>
           <LinkButton href={hrefFor('account')} variant="primary">
             Sign in

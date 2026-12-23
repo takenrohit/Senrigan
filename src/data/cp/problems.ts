@@ -1,16 +1,14 @@
-export const platforms = ['leetcode', 'codeforces', 'codechef'] as const
+export const platforms = ['leetcode', 'codeforces'] as const
 export type Platform = (typeof platforms)[number]
 
 export const platformNames: Record<Platform, string> = {
   leetcode: 'LeetCode',
   codeforces: 'Codeforces',
-  codechef: 'CodeChef',
 }
 
 /**
  * A problem on a platform. LeetCode slugs are the title slug (`two-sum`),
- * Codeforces slugs are contest and index (`1950-A`), CodeChef slugs are the
- * problem code (`FLOW001`).
+ * Codeforces slugs are contest and index (`1950-A`).
  */
 export interface ProblemRef {
   platform: Platform
@@ -62,14 +60,6 @@ export function parseProblemLink(text: string): ProblemRef | null {
       : null
   }
 
-  if (host === 'codechef.com') {
-    // /problems/FLOW001 or /START100A/problems/FLOW001
-    const code = parts[parts.indexOf('problems') + 1]
-    return parts.includes('problems') && code && /^[a-z0-9_]{1,50}$/i.test(code)
-      ? { platform: 'codechef', slug: code.toUpperCase() }
-      : null
-  }
-
   return null
 }
 
@@ -81,8 +71,6 @@ export function problemUrl({ platform, slug }: ProblemRef): string {
       const [contest, index] = slug.split('-')
       return `https://codeforces.com/problemset/problem/${contest}/${index}`
     }
-    case 'codechef':
-      return `https://www.codechef.com/problems/${slug}`
   }
 }
 
@@ -94,7 +82,7 @@ export function fallbackTitle({ platform, slug }: ProblemRef): string {
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(' ')
   }
-  return platform === 'codeforces' ? slug.replace('-', '') : slug
+  return slug.replace('-', '')
 }
 
 export function profileUrl(platform: Platform, handle: string): string {
@@ -104,7 +92,5 @@ export function profileUrl(platform: Platform, handle: string): string {
       return `https://leetcode.com/u/${name}/`
     case 'codeforces':
       return `https://codeforces.com/profile/${name}`
-    case 'codechef':
-      return `https://www.codechef.com/users/${name}`
   }
 }

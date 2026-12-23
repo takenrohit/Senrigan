@@ -18,7 +18,7 @@ export function HandlesCard() {
       <p className={styles.hint}>
         Every three hours Senrigan reads your public LeetCode and Codeforces profiles and ticks off
         what you’ve solved. It never asks for a password. LeetCode only shows your 20 most recent
-        solves, so tick older ones by hand, and CodeChef problems too.
+        solves, so tick older ones by hand.
       </p>
     </Card>
   )
@@ -102,9 +102,6 @@ function SyncLine({ platform, handle }: { platform: Platform; handle: string }) 
     return () => clearInterval(timer)
   }, [])
 
-  if (platform === 'codechef') {
-    return <p className={styles.status}>Tick CodeChef problems off by hand.</p>
-  }
   // A handle changed since the last sync hasn't been read yet.
   const current = sync?.handle === handle ? sync : undefined
   if (current?.error) return <p className={styles.error}>{current.error}</p>

@@ -111,7 +111,6 @@ beforeAll(async () => {
     .insert([
       { platform: 'leetcode', handle: `dana_${run}` },
       { platform: 'codeforces', handle: `dana_${run}` },
-      { platform: 'codechef', handle: `dana_${run}` },
     ])
     .throwOnError()
   const list = await dana
@@ -168,7 +167,6 @@ describe('runSync', () => {
         .select('platform, handle, synced_at, last_error')
         .order('platform')
     ).data!
-    // CodeChef has no API, so it has no sync state.
     expect(states.map((state) => state.platform)).toEqual(['codeforces', 'leetcode'])
     for (const state of states) {
       expect(state.handle).toBe(`dana_${run}`)

@@ -65,7 +65,7 @@ export function AddProblem({ listId, listTitle }: AddProblemProps) {
           ref={input}
           className={styles.input}
           value={value}
-          placeholder="Paste a LeetCode, Codeforces or CodeChef problem link"
+          placeholder="Paste a LeetCode or Codeforces problem link"
           aria-label={`Problem link for ${listTitle}`}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? errorId : undefined}

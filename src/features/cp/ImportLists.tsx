@@ -218,8 +218,8 @@ function Review({ found, choices }: { found: ProblemWorkbook; choices: ImportCho
         )}
         {unlinked.length > 0 && (
           <li>
-            {plural(unlinked.length, 'row')} {unlinked.length === 1 ? 'has' : 'have'} no problem
-            link, so {unlinked.length === 1 ? 'it’s' : 'they’re'} left out:{' '}
+            {plural(unlinked.length, 'row')} {unlinked.length === 1 ? 'has' : 'have'} no LeetCode or
+            Codeforces link, so {unlinked.length === 1 ? 'it’s' : 'they’re'} left out:{' '}
             {joinList([
               ...unlinked.slice(0, PREVIEW_ROWS).map((row) => row.title),
               ...(unlinked.length > PREVIEW_ROWS

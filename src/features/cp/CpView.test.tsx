@@ -172,7 +172,6 @@ describe('CpView', () => {
       handles: [
         { platform: 'leetcode', handle: 'rohit_k', verified: false },
         { platform: 'codeforces', handle: 'nobody', verified: false },
-        { platform: 'codechef', handle: 'rohit_cc', verified: false },
       ],
       syncs: [
         { platform: 'leetcode', handle: 'rohit_k', syncedAt: minutesAgo(12), error: null },
@@ -188,7 +187,7 @@ describe('CpView', () => {
     const field = (name: string) => screen.getByLabelText(name).closest('form')!
     expect(field('LeetCode')).toHaveTextContent('Synced 12 minutes ago')
     expect(field('Codeforces')).toHaveTextContent('No Codeforces user has the handle nobody.')
-    expect(field('CodeChef')).toHaveTextContent('Tick CodeChef problems off by hand.')
+    expect(screen.queryByLabelText('CodeChef')).not.toBeInTheDocument()
   })
 
   it('waits for the first sync of a new handle', async () => {
@@ -258,7 +257,7 @@ describe('CpView', () => {
       expect(review()).toHaveTextContent('Ticks off 1 problem the file marks solved.')
       expect(review()).toHaveTextContent('1 problem is already in your lists')
       expect(review()).toHaveTextContent(
-        '1 row has no problem link, so it’s left out: Big-O notes.',
+        '1 row has no LeetCode or Codeforces link, so it’s left out: Big-O notes.',
       )
       expect(api.data.items).toHaveLength(2)
     })
@@ -317,7 +316,7 @@ describe('CpView', () => {
       await openFile('tasks.xlsx', tasks)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'tasks.xlsx: No LeetCode, Codeforces or CodeChef problem links in this file.',
+        'tasks.xlsx: No LeetCode or Codeforces problem links in this file.',
       )
     })
   })

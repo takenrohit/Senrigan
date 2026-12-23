@@ -8,7 +8,6 @@ It's an AWS Lambda function in [`functions/sync`](../functions/sync), started by
 
 - **Codeforces:** the public API (`user.status`, `problemset.problems`), one request every two seconds, the limit Codeforces publishes. The first sync reads a handle's whole history. Later syncs read only submissions newer than the last one seen.
 - **LeetCode:** the GraphQL endpoint that leetcode.com's own pages use, one request a second. LeetCode shows anyone only a user's 20 most recent accepted submissions, so the first sync can't see older solves. Users tick those by hand. LeetCode has no public API and its terms don't allow scraping, so this part can stop working or be blocked at any time. If that happens, Codeforces keeps syncing and LeetCode syncs show an error on the CP page.
-- **CodeChef:** nothing. It has had no usable public API for years, so CodeChef problems are ticked by hand.
 
 Senrigan never asks for passwords or session cookies. Everything it reads is public.
 

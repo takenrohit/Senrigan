@@ -19,7 +19,6 @@ const animateLayoutChanges: AnimateLayoutChanges = (args) =>
 const platformMarks: Record<Platform, string> = {
   leetcode: 'LC',
   codeforces: 'CF',
-  codechef: 'CC',
 }
 
 export const ProblemRow = memo(function ProblemRow({ item }: { item: ListItem }) {

@@ -51,6 +51,7 @@ export interface CpActions {
   renameList(id: string, title: string): void
   deleteList(id: string): void
   setTopic(itemId: string, topic: string): void
+  setRemarks(itemId: string, remarks: string): void
   /** Gives the list's items the order of `orderedIds`. */
   moveItems(listId: string, orderedIds: string[]): void
   deleteItem(itemId: string): void
@@ -59,12 +60,28 @@ export interface CpActions {
   importPlan(plan: ImportPlan): Promise<string | null>
 }
 
-/** "Added 241 problems in 17 new lists, and ticked off 12." */
-export function describeImport({ listsCreated, itemsAdded, solvesAdded }: ImportResult): string {
-  const ticked = solvesAdded > 0 ? `ticked off ${plural(solvesAdded, 'problem')}` : ''
-  if (itemsAdded === 0) return ticked ? `${capitalize(ticked)}.` : 'Nothing new to add.'
-  const lists = listsCreated > 0 ? ` in ${plural(listsCreated, 'new list')}` : ''
-  return `Added ${plural(itemsAdded, 'problem')}${lists}${ticked ? `, and ${ticked}` : ''}.`
+/** "Added 241 problems in 17 new lists, and ticked off 12 problems." */
+export function describeImport({
+  listsCreated,
+  itemsAdded,
+  remarksAdded,
+  solvesAdded,
+}: ImportResult): string {
+  const clauses: string[] = []
+  if (itemsAdded > 0) {
+    const lists = listsCreated > 0 ? ` in ${plural(listsCreated, 'new list')}` : ''
+    clauses.push(`added ${plural(itemsAdded, 'problem')}${lists}`)
+  }
+  if (remarksAdded > 0) {
+    clauses.push(`added remarks to ${plural(remarksAdded, 'problem')} you already had`)
+  }
+  if (solvesAdded > 0) clauses.push(`ticked off ${plural(solvesAdded, 'problem')}`)
+  if (clauses.length === 0) return 'Nothing new to add.'
+  const sentence =
+    clauses.length === 1
+      ? clauses.join('')
+      : `${clauses.slice(0, -1).join(', ')}, and ${clauses.at(-1)}`
+  return `${capitalize(sentence)}.`
 }
 
 export type Cp = CpState & CpActions
@@ -77,6 +94,7 @@ export interface CpStoreOptions {
 
 export const MAX_LIST_TITLE = 120
 export const MAX_TOPIC = 80
+export const MAX_REMARKS = 5000
 const SAVE_FAILED = 'Couldn’t save that change, so it was undone.'
 
 const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position
@@ -213,6 +231,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
             listId,
             topic: null,
             difficulty: null,
+            remarks: '',
             position,
           })
           set({ items: [...get().items, item] })
@@ -266,6 +285,17 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
         })
       },
 
+      setRemarks(itemId, value) {
+        const remarks = value.trim().slice(0, MAX_REMARKS)
+        const before = get().items.find((item) => item.id === itemId)
+        if (!before || remarks === before.remarks) return
+        replaceItem(itemId, (item) => ({ ...item, remarks }))
+        api.setRemarks(itemId, remarks).catch(() => {
+          replaceItem(itemId, (item) => ({ ...item, remarks: before.remarks }))
+          failed()
+        })
+      },
+
       moveItems(listId, orderedIds) {
         const before = new Map(itemsOf(get().items, listId).map((item) => [item.id, item.position]))
         const position = (item: ListItem, order: Map<string, number>) =>
@@ -302,6 +332,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
                   slug: item.slug,
                   topic: item.topic,
                   difficulty: item.difficulty,
+                  remarks: item.remarks,
                   position: item.position,
                 })
                 .then((restored) => set({ items: [...get().items, restored] }))
@@ -339,8 +370,15 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
 
       async importPlan(plan) {
         const lists = plan.lists
-          .filter((list) => list.items.length > 0)
-          .map(({ title, items }) => ({ title, items }))
+          .filter((list) => list.items.length > 0 || list.remarksFor.length > 0)
+          .map(({ title, items, remarksFor }) => ({
+            title,
+            // Problems already listed are sent for their remarks; the database keeps everything else.
+            items: [
+              ...items,
+              ...remarksFor.map((ref) => ({ ...ref, topic: null, difficulty: null })),
+            ],
+          }))
         if (lists.length === 0 && plan.solves.length === 0) {
           return 'Everything in this file is already in your lists.'
         }

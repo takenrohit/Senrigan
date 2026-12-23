@@ -7,6 +7,7 @@ import { createClient, type BackendClient } from '@aws-amplifygen3/backend-clien
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   HandleNotFound,
+  type ContestDetails,
   type Platform,
   type PlatformId,
   type ProblemDetails,
@@ -56,6 +57,8 @@ function fakePlatform(
   known: ProblemDetails[],
 ) {
   const asked: string[] = []
+  /** What fetchContests returns; null makes it fail. */
+  const listing: { contests: ContestDetails[] | null } = { contests: [] }
   const platform: Platform = {
     id,
     name: id,
@@ -67,8 +70,12 @@ function fakePlatform(
     async fetchDetails(slugs) {
       return known.filter((problem) => slugs.includes(problem.slug))
     },
+    async fetchContests() {
+      if (!listing.contests) throw new Error(`No answer from ${id}`)
+      return listing.contests
+    },
   }
-  return { platform, asked }
+  return { platform, asked, listing }
 }
 
 const leetcode = fakePlatform(
@@ -111,7 +118,6 @@ beforeAll(async () => {
     .insert([
       { platform: 'leetcode', handle: `dana_${run}` },
       { platform: 'codeforces', handle: `dana_${run}` },
-      { platform: 'codechef', handle: `dana_${run}` },
     ])
     .throwOnError()
   const list = await dana
@@ -168,7 +174,6 @@ describe('runSync', () => {
         .select('platform, handle, synced_at, last_error')
         .order('platform')
     ).data!
-    // CodeChef has no API, so it has no sync state.
     expect(states.map((state) => state.platform)).toEqual(['codeforces', 'leetcode'])
     for (const state of states) {
       expect(state.handle).toBe(`dana_${run}`)
@@ -223,5 +228,70 @@ describe('runSync', () => {
       .update({ due_at: new Date().toISOString() })
       .eq('platform', 'leetcode')
     expect(write.error?.code).toBe('42501')
+  })
+})
+
+describe('contests', () => {
+  const anon = createClient(URL, KEY, memory)
+  const hours = (n: number) => new Date(Date.now() + n * 60 * 60 * 1000)
+  const contest = (id: string, startsIn: number): ContestDetails => ({
+    id: `${id}-${run}`,
+    title: `Contest ${id}`,
+    startsAt: hours(startsIn),
+    endsAt: hours(startsIn + 1.5),
+    url: `https://contests.test/${id}`,
+  })
+  const read = async (ids: string[]) =>
+    (
+      await anon
+        .from('contests')
+        .select('platform, id, title')
+        .in(
+          'id',
+          ids.map((id) => `${id}-${run}`),
+        )
+        .order('id')
+        .throwOnError()
+    ).data!
+
+  it('saves each platform’s upcoming and running contests, for anyone to read', async () => {
+    leetcode.listing.contests = [contest('weekly', 30), contest('biweekly', 18)]
+    // Started half an hour ago.
+    codeforces.listing.contests = [contest('round', -0.5)]
+
+    const summary = await sync()
+
+    expect(summary.contestsSaved).toBe(3)
+    expect(await read(['biweekly', 'round', 'weekly'])).toEqual([
+      { platform: 'leetcode', id: `biweekly-${run}`, title: 'Contest biweekly' },
+      { platform: 'codeforces', id: `round-${run}`, title: 'Contest round' },
+      { platform: 'leetcode', id: `weekly-${run}`, title: 'Contest weekly' },
+    ])
+  })
+
+  it('drops a cancelled contest, and keeps a platform’s contests when it can’t be read', async () => {
+    leetcode.listing.contests = [{ ...contest('weekly', 30), title: 'Weekly, moved' }]
+    codeforces.listing.contests = null
+
+    await sync()
+
+    expect(await read(['biweekly', 'round', 'weekly'])).toEqual([
+      { platform: 'codeforces', id: `round-${run}`, title: 'Contest round' },
+      { platform: 'leetcode', id: `weekly-${run}`, title: 'Weekly, moved' },
+    ])
+  })
+
+  it('lets only the job save contests', async () => {
+    const write = await anon.rpc('save_contests', { source: 'leetcode', upcoming: [] })
+    expect(write.error).not.toBeNull()
+    const insert = await dana.from('contests').insert({
+      platform: 'leetcode',
+      id: 'fake',
+      title: 'Fake',
+      starts_at: hours(1).toISOString(),
+      ends_at: hours(2).toISOString(),
+      url: 'https://x.test/',
+    })
+    expect(insert.error?.code).toBe('42501')
   })
 })

@@ -56,6 +56,47 @@ describe('leetcode', () => {
     await expect(platform.fetchSolved('nobody', null)).rejects.toBeInstanceOf(HandleNotFound)
   })
 
+  it('reads upcoming contests', async () => {
+    const { platform, sent } = fakeLeetcode(() => ({
+      data: {
+        upcomingContests: [
+          {
+            title: 'Weekly Contest 534',
+            titleSlug: 'weekly-contest-534',
+            startTime: Date.parse('2026-12-27T02:30:00Z') / 1000,
+            duration: 5400,
+          },
+          {
+            title: 'Biweekly Contest 172',
+            titleSlug: 'biweekly-contest-172',
+            startTime: Date.parse('2026-12-26T14:30:00Z') / 1000,
+            duration: 5400,
+          },
+        ],
+      },
+    }))
+
+    const contests = await platform.fetchContests()
+
+    expect(sent[0]?.query).toContain('upcomingContests')
+    expect(contests[0]).toEqual({
+      id: 'weekly-contest-534',
+      title: 'Weekly Contest 534',
+      startsAt: new Date('2026-12-27T02:30:00Z'),
+      endsAt: new Date('2026-12-27T04:00:00Z'),
+      url: 'https://leetcode.com/contest/weekly-contest-534/',
+    })
+    expect(contests.map((contest) => contest.id)).toEqual([
+      'weekly-contest-534',
+      'biweekly-contest-172',
+    ])
+  })
+
+  it('fails rather than reporting no contests when LeetCode sends nothing', async () => {
+    const { platform } = fakeLeetcode(() => ({ errors: [{ message: 'Too many requests' }] }))
+    await expect(platform.fetchContests()).rejects.toThrow('LeetCode sent no contest list.')
+  })
+
   it('looks problems up in batches, passing slugs as variables', async () => {
     const slugs = Array.from({ length: 21 }, (_, i) => `problem-${i}`)
     const { platform, sent } = fakeLeetcode(({ variables }) => ({

@@ -92,5 +92,30 @@ export function leetcode(client: PoliteClient): Platform {
       }
       return details
     },
+
+    async fetchContests() {
+      const answer = await query<{
+        upcomingContests: {
+          title: string
+          titleSlug: string
+          startTime: number
+          duration: number
+        }[]
+      }>('query contests { upcomingContests { title titleSlug startTime duration } }', {})
+      if (!answer.data) throw new Error('LeetCode sent no contest list.')
+      return answer.data.upcomingContests.flatMap((contest) => {
+        if (!/^[a-z0-9-]{1,100}$/.test(contest.titleSlug) || !(contest.duration > 0)) return []
+        const startsAt = new Date(contest.startTime * 1000)
+        return [
+          {
+            id: contest.titleSlug,
+            title: contest.title.slice(0, 200),
+            startsAt,
+            endsAt: new Date(+startsAt + contest.duration * 1000),
+            url: `https://leetcode.com/contest/${contest.titleSlug}/`,
+          },
+        ]
+      })
+    },
   }
 }

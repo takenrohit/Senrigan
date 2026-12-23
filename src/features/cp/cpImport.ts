@@ -42,7 +42,7 @@ export const cpImport = createStore<CpImportStore>()((set, get) => {
         if (current !== attempt) return
         if (found.sheets.length === 0) {
           const message =
-            'No LeetCode, Codeforces or CodeChef problem links in this file. Each problem needs a link to it, in a column or as the cell’s hyperlink.'
+            'No LeetCode or Codeforces problem links in this file. Each problem needs a link to it, in a column or as the cell’s hyperlink.'
           set({ session: { status: 'error', fileName, message } })
           return
         }

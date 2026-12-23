@@ -201,7 +201,7 @@ export function createCpStore(api: CpApi, { notify, now = () => new Date() }: Cp
 
       async addProblem(listId, link) {
         const ref = parseProblemLink(link)
-        if (!ref) return 'Paste a link to a LeetCode, Codeforces or CodeChef problem.'
+        if (!ref) return 'Paste a link to a LeetCode or Codeforces problem.'
         const siblings = itemsOf(get().items, listId)
         if (siblings.some((item) => problemKey(item) === problemKey(ref))) {
           return `${titleOf(get(), ref)} is already in this list.`

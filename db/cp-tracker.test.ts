@@ -63,8 +63,19 @@ describe('platform_handles', () => {
   it('rejects handles with characters a platform never uses', async () => {
     const { error } = await alice.client
       .from('platform_handles')
-      .insert({ platform: 'codechef', handle: 'robert"); drop table' })
+      .insert({ platform: 'codeforces', handle: 'robert"); drop table' })
     expect(error?.code).toBe('23514')
+  })
+
+  it('refuses CodeChef, which isn’t supported', async () => {
+    const handle = await alice.client
+      .from('platform_handles')
+      .insert({ platform: 'codechef', handle: 'alice_cc' })
+    expect(handle.error?.code).toBe('23514')
+    const solve = await alice.client
+      .from('solves')
+      .insert({ platform: 'codechef', slug: 'FLOW001' })
+    expect(solve.error?.code).toBe('23514')
   })
 
   it('lets only one account verify a handle, and drops verification when it changes', async () => {

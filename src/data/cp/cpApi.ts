@@ -40,6 +40,17 @@ export interface Problem extends ProblemRef {
   tags: string[]
 }
 
+/** A contest that's coming up or running, from the shared contest list. */
+export interface Contest {
+  platform: Platform
+  /** Codeforces: the contest id. LeetCode: the contest's slug. */
+  id: string
+  title: string
+  startsAt: string
+  endsAt: string
+  url: string
+}
+
 /** What the sync job last did with a handle. */
 export interface SyncStatus {
   platform: Platform
@@ -62,6 +73,8 @@ export interface CpApi {
   load(): Promise<CpData>
   /** Details of the given problems that the cache has; the rest are left out. */
   problems(refs: ProblemRef[]): Promise<Problem[]>
+  /** Contests that haven't finished, soonest first. Works signed out too. */
+  contests(): Promise<Contest[]>
   addHandle(platform: Platform, handle: string): Promise<Handle>
   changeHandle(platform: Platform, handle: string): Promise<Handle>
   removeHandle(platform: Platform): Promise<void>
@@ -240,6 +253,36 @@ export function amplifyCpApi(client: BackendClient): CpApi {
       })
       const pages = await Promise.all(lookups)
       return pages.flatMap((page) => unwrap<Problem[]>(page) ?? [])
+    },
+
+    async contests() {
+      const rows = unwrap<
+        {
+          platform: string
+          id: string
+          title: string
+          starts_at: string
+          ends_at: string
+          url: string
+        }[]
+      >(
+        await client
+          .from('contests')
+          .select('platform, id, title, starts_at, ends_at, url')
+          .gt('ends_at', new Date().toISOString())
+          .order('starts_at')
+          .limit(100),
+      )
+      return (rows ?? [])
+        .filter((row) => isPlatform(row.platform))
+        .map((row) => ({
+          platform: row.platform as Platform,
+          id: row.id,
+          title: row.title,
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+          url: row.url,
+        }))
     },
 
     async addHandle(platform, handle) {

@@ -1,0 +1,152 @@
+.note {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.contests {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contest {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 4px;
+}
+
+.contest + .contest {
+  border-top: 1px solid var(--border);
+}
+
+/* The ring takes its colour from --accent, so each urgency swaps it. */
+.timer {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+}
+
+.contest[data-urgency='soon'] .timer {
+  --accent: var(--warning);
+  --accent-strong: var(--warning);
+}
+
+.contest[data-urgency='now'] .timer,
+.contest[data-urgency='live'] .timer {
+  --accent: var(--danger);
+  --accent-strong: var(--danger);
+}
+
+/* A contest more than a day away has an empty ring; show its track only. */
+.contest[data-urgency='later'] .timer {
+  opacity: 0.6;
+}
+
+.pulse {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--danger);
+  animation: pulse 1.6s var(--ease-in-out) infinite;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease-out);
+}
+
+.title:hover {
+  color: var(--accent-strong);
+}
+
+.when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+.platform {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-decoration: none;
+}
+
+.countdown {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.contest[data-urgency='soon'] .countdown {
+  color: var(--warning);
+}
+
+.contest[data-urgency='now'] .countdown,
+.contest[data-urgency='live'] .countdown {
+  color: var(--danger);
+}
+
+.calendar {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  color: var(--text-faint);
+  transition:
+    color var(--duration-fast) var(--ease-out),
+    background-color var(--duration-fast) var(--ease-out);
+}
+
+.calendar:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pulse {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .contest {
+    flex-wrap: wrap;
+  }
+
+  .countdown {
+    order: 3;
+    width: 100%;
+    padding-left: 34px;
+  }
+}

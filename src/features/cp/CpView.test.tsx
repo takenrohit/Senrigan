@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accountStore } from '../../data/cloud/account.ts'
-import type { CpData, Problem } from '../../data/cp/cpApi.ts'
+import type { Contest, CpData, Problem } from '../../data/cp/cpApi.ts'
 import { memoryRepository } from '../../data/repository.ts'
 import { createAppStore, StoreContext } from '../../data/store.ts'
 import { fakeBackend, rohit } from '../../test/fakeBackend.ts'
@@ -54,8 +54,8 @@ const graphs: Partial<CpData> = {
   ],
 }
 
-async function renderCp(seed: Partial<CpData> = graphs) {
-  const api = memoryCpApi(seed, [twoSum])
+async function renderCp(seed: Partial<CpData> = graphs, contests: Contest[] = []) {
+  const api = memoryCpApi(seed, [twoSum], contests)
   const app = createAppStore(memoryRepository())
   act(() =>
     accountStore.setState({
@@ -72,6 +72,25 @@ async function renderCp(seed: Partial<CpData> = graphs) {
   return { api, app, user: userEvent.setup() }
 }
 
+const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString()
+
+function contest(
+  platform: Contest['platform'],
+  id: string,
+  title: string,
+  startsIn: number,
+  lasts = 120,
+): Contest {
+  return {
+    platform,
+    id,
+    title,
+    startsAt: at(startsIn),
+    endsAt: at(startsIn + lasts),
+    url: `https://contests.test/${id}`,
+  }
+}
+
 const list = (name: string) => screen.getByRole('region', { name })
 const progress = (name: string) => within(list(name)).getByRole('img').getAttribute('aria-label')
 
@@ -85,10 +104,99 @@ describe('CpView', () => {
     expect(screen.getByText(/accounts aren’t set up for this site/)).toBeInTheDocument()
   })
 
-  it('asks a signed-out visitor to sign in', () => {
-    act(() => accountStore.setState({ state: { status: 'signedOut' }, backend: fakeBackend() }))
+  it('asks a signed-out visitor to sign in, and still shows contests', async () => {
+    const cp = memoryCpApi(
+      {},
+      [],
+      [contest('leetcode', 'weekly-contest-534', 'Weekly Contest 534', 45)],
+    )
+    act(() =>
+      accountStore.setState({ state: { status: 'signedOut' }, backend: fakeBackend({ cp }) }),
+    )
     render(<CpView />)
     expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '#/account')
+    expect(await screen.findByRole('link', { name: 'Weekly Contest 534' })).toBeInTheDocument()
+  })
+
+  describe('upcoming contests', () => {
+    const contests = [
+      contest('codeforces', '2307', 'Codeforces Round (Div. 2)', 3 * 24 * 60),
+      contest('leetcode', 'weekly-contest-534', 'Weekly Contest 534', 45, 90),
+      // Started half an hour ago.
+      contest('codeforces', '2306', 'Hello 2027', -30, 180),
+      // Already over, so it isn't shown.
+      contest('leetcode', 'weekly-contest-533', 'Weekly Contest 533', -200, 90),
+    ]
+    const rows = async () =>
+      within(await screen.findByRole('list', { name: 'Contests' })).getAllByRole('listitem')
+    const titleOf = (row: HTMLElement) => within(row).getAllByRole('link')[0]?.textContent
+
+    it('lists running and upcoming contests, soonest first, with a countdown', async () => {
+      await renderCp(graphs, contests)
+
+      const items = await rows()
+      expect(items.map(titleOf)).toEqual([
+        'Hello 2027',
+        'Weekly Contest 534',
+        'Codeforces Round (Div. 2)',
+      ])
+      expect(items.map((row) => row.getAttribute('data-urgency'))).toEqual([
+        'live',
+        'soon',
+        'later',
+      ])
+      expect(items[0]).toHaveTextContent('Live, ends in 2 h 30 min')
+      expect(items[1]).toHaveTextContent('in 45 min')
+      expect(items[2]).toHaveTextContent('in 3 d')
+      expect(within(items[1]!).getByRole('link', { name: 'Weekly Contest 534' })).toHaveAttribute(
+        'href',
+        'https://contests.test/weekly-contest-534',
+      )
+    })
+
+    it('shows one platform’s contests', async () => {
+      const { user } = await renderCp(graphs, contests)
+      await rows()
+
+      await user.click(screen.getByRole('radio', { name: 'LeetCode' }))
+      expect((await rows()).map(titleOf)).toEqual(['Weekly Contest 534'])
+
+      await user.click(screen.getByRole('radio', { name: 'Codeforces' }))
+      expect((await rows()).map(titleOf)).toEqual(['Hello 2027', 'Codeforces Round (Div. 2)'])
+    })
+
+    it('offers each contest as a calendar file with a reminder', async () => {
+      await renderCp(graphs, contests)
+      const [, weekly] = await rows()
+
+      const link = within(weekly!).getByRole('link', {
+        name: 'Add “Weekly Contest 534” to your calendar',
+      })
+      expect(link).toHaveAttribute('download', 'leetcode-weekly-contest-534.ics')
+      const href = link.getAttribute('href')!
+      expect(href.startsWith('data:text/calendar;charset=utf-8,')).toBe(true)
+      expect(decodeURIComponent(href)).toContain('SUMMARY:Weekly Contest 534')
+      expect(decodeURIComponent(href)).toContain('TRIGGER:-PT15M')
+    })
+
+    it('shows six at first, then all of them', async () => {
+      const many = Array.from({ length: 8 }, (_, i) =>
+        contest('codeforces', String(3000 + i), `Round ${i + 1}`, 60 * (i + 2)),
+      )
+      const { user } = await renderCp(graphs, many)
+
+      expect(await rows()).toHaveLength(6)
+      await user.click(screen.getByRole('button', { name: 'Show all 8 contests' }))
+      expect(await rows()).toHaveLength(8)
+    })
+
+    it('says when there are none yet', async () => {
+      await renderCp(graphs, [])
+      expect(await screen.findByText(/No upcoming contests yet/)).toBeInTheDocument()
+      expect(
+        screen.queryByRole('radiogroup', { name: 'Show contests from' }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('starts with a form for the first list', async () => {
@@ -172,7 +280,6 @@ describe('CpView', () => {
       handles: [
         { platform: 'leetcode', handle: 'rohit_k', verified: false },
         { platform: 'codeforces', handle: 'nobody', verified: false },
-        { platform: 'codechef', handle: 'rohit_cc', verified: false },
       ],
       syncs: [
         { platform: 'leetcode', handle: 'rohit_k', syncedAt: minutesAgo(12), error: null },
@@ -188,7 +295,7 @@ describe('CpView', () => {
     const field = (name: string) => screen.getByLabelText(name).closest('form')!
     expect(field('LeetCode')).toHaveTextContent('Synced 12 minutes ago')
     expect(field('Codeforces')).toHaveTextContent('No Codeforces user has the handle nobody.')
-    expect(field('CodeChef')).toHaveTextContent('Tick CodeChef problems off by hand.')
+    expect(screen.queryByLabelText('CodeChef')).not.toBeInTheDocument()
   })
 
   it('waits for the first sync of a new handle', async () => {
@@ -258,7 +365,7 @@ describe('CpView', () => {
       expect(review()).toHaveTextContent('Ticks off 1 problem the file marks solved.')
       expect(review()).toHaveTextContent('1 problem is already in your lists')
       expect(review()).toHaveTextContent(
-        '1 row has no problem link, so it’s left out: Big-O notes.',
+        '1 row has no LeetCode or Codeforces link, so it’s left out: Big-O notes.',
       )
       expect(api.data.items).toHaveLength(2)
     })
@@ -317,7 +424,7 @@ describe('CpView', () => {
       await openFile('tasks.xlsx', tasks)
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
-        'tasks.xlsx: No LeetCode, Codeforces or CodeChef problem links in this file.',
+        'tasks.xlsx: No LeetCode or Codeforces problem links in this file.',
       )
     })
   })

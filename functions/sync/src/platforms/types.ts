@@ -18,6 +18,16 @@ export interface SolvedProblem {
   details?: ProblemDetails
 }
 
+/** A contest that hasn't finished, as the `contests` table stores it. */
+export interface ContestDetails {
+  /** Codeforces: the contest id. LeetCode: the contest's slug. */
+  id: string
+  title: string
+  startsAt: Date
+  endsAt: Date
+  url: string
+}
+
 export interface Platform {
   id: PlatformId
   name: string
@@ -25,6 +35,8 @@ export interface Platform {
   fetchSolved(handle: string, since: Date | null): Promise<SolvedProblem[]>
   /** Details for the given problems. Ones the platform doesn't know are left out. */
   fetchDetails(slugs: string[]): Promise<ProblemDetails[]>
+  /** Contests that are coming up or running now. */
+  fetchContests(): Promise<ContestDetails[]>
 }
 
 /** The platform has no user with this handle. */

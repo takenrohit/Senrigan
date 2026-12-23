@@ -301,6 +301,7 @@ describe('the app’s CP calls', () => {
       slug: 'two-sum',
       topic: null,
       difficulty: null,
+      remarks: '',
       position: 0,
     })
     const cf = await api.addItem({
@@ -309,6 +310,7 @@ describe('the app’s CP calls', () => {
       slug: '1950-A',
       topic: null,
       difficulty: 'Easy',
+      remarks: '',
       position: 1,
     })
     await api.setTopic(twoSum.id, 'Hashing')
@@ -380,6 +382,7 @@ describe('import_cp_lists', () => {
       slug: 'course-schedule',
       topic: null,
       difficulty: null,
+      remarks: '',
       position: 0,
     })
     await api.addSolve({ platform: 'leetcode', slug: 'two-sum' }, '2026-11-01T00:00:00.000Z')
@@ -389,15 +392,33 @@ describe('import_cp_lists', () => {
         {
           title: 'graphs',
           items: [
-            { platform: 'leetcode', slug: 'course-schedule', topic: 'BFS', difficulty: 'Hard' },
-            { platform: 'leetcode', slug: 'rotting-oranges', topic: 'BFS', difficulty: 'Medium' },
+            {
+              platform: 'leetcode',
+              slug: 'course-schedule',
+              topic: 'BFS',
+              difficulty: 'Hard',
+              remarks: '',
+            },
+            {
+              platform: 'leetcode',
+              slug: 'rotting-oranges',
+              topic: 'BFS',
+              difficulty: 'Medium',
+              remarks: '',
+            },
           ],
         },
         {
           title: '02. Arrays',
           items: [
-            { platform: 'leetcode', slug: 'two-sum', topic: 'Hashing', difficulty: null },
-            { platform: 'codeforces', slug: '4-A', topic: null, difficulty: null },
+            {
+              platform: 'leetcode',
+              slug: 'two-sum',
+              topic: 'Hashing',
+              difficulty: null,
+              remarks: '',
+            },
+            { platform: 'codeforces', slug: '4-A', topic: null, difficulty: null, remarks: '' },
           ],
         },
       ],
@@ -407,7 +428,7 @@ describe('import_cp_lists', () => {
       ],
     )
 
-    expect(result).toEqual({ listsCreated: 1, itemsAdded: 3, solvesAdded: 1 })
+    expect(result).toEqual({ listsCreated: 1, itemsAdded: 3, remarksAdded: 0, solvesAdded: 1 })
     const data = await api.load()
     expect(data.lists.map((list) => [list.title, list.position]).sort()).toEqual([
       ['02. Arrays', 1],
@@ -426,6 +447,54 @@ describe('import_cp_lists', () => {
     expect(twoSum?.solvedAt).toMatch(/^2026-11-01/)
   })
 
+  it('fills in remarks on listed problems that have none, and keeps the rest', async () => {
+    const gina = await signUp('gina')
+    const api = amplifyCpApi(gina.client)
+    const item = (slug: string, remarks: string) => ({
+      platform: 'leetcode' as const,
+      slug,
+      topic: null,
+      difficulty: null,
+      remarks,
+    })
+    await api.importLists(
+      [{ title: 'Arrays', items: [item('two-sum', ''), item('lru-cache', '')] }],
+      [],
+    )
+    const lru = (await api.load()).items.find((listed) => listed.slug === 'lru-cache')!
+    await api.setRemarks(lru.id, 'Written on the page')
+
+    const result = await api.importLists(
+      [
+        {
+          title: 'arrays',
+          items: [
+            item('two-sum', 'From the sheet'),
+            item('lru-cache', 'Would overwrite'),
+            item('maximum-subarray', 'Kadane'),
+          ],
+        },
+      ],
+      [],
+    )
+
+    expect(result).toEqual({ listsCreated: 0, itemsAdded: 1, remarksAdded: 1, solvesAdded: 0 })
+    const remarks = Object.fromEntries(
+      (await api.load()).items.map((listed) => [listed.slug, listed.remarks]),
+    )
+    expect(remarks).toEqual({
+      'two-sum': 'From the sheet',
+      'lru-cache': 'Written on the page',
+      'maximum-subarray': 'Kadane',
+    })
+
+    const tooLong = await gina.client
+      .from('list_items')
+      .update({ remarks: 'x'.repeat(5001) })
+      .eq('id', lru.id)
+    expect(tooLong.error?.code).toBe('23514')
+  })
+
   it('saves nothing when any part is refused', async () => {
     const fred = await signUp('fred')
     const api = amplifyCpApi(fred.client)
@@ -435,11 +504,21 @@ describe('import_cp_lists', () => {
         [
           {
             title: 'Fine',
-            items: [{ platform: 'leetcode', slug: 'two-sum', topic: null, difficulty: null }],
+            items: [
+              { platform: 'leetcode', slug: 'two-sum', topic: null, difficulty: null, remarks: '' },
+            ],
           },
           {
             title: 'Bad',
-            items: [{ platform: 'leetcode', slug: 'not a slug!', topic: null, difficulty: null }],
+            items: [
+              {
+                platform: 'leetcode',
+                slug: 'not a slug!',
+                topic: null,
+                difficulty: null,
+                remarks: '',
+              },
+            ],
           },
         ],
         [],
